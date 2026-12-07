@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+# Cached source pages, PDFs and API responses: third-party copyright / FatSecret terms. Never commit.
+data/raw/

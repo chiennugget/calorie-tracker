@@ -412,8 +412,9 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 
 /* Scanner */
 .scanner { position: relative; border-radius: 20px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
-.scanner video { width: 100%; height: 100%; object-fit: cover; }
-.scan-frame { position: absolute; inset: 28% 12%; border: 3px solid rgb(255 255 255 / 0.85); border-radius: 12px; box-shadow: 0 0 0 999px rgb(0 0 0 / 0.3); }
+.scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s ease-out; }
+.scanner video.ready { opacity: 1; }
+.scanner-hint { position: absolute; inset: 0; display: grid; place-items: center; color: rgb(255 255 255 / 0.6); font-size: 0.85rem; }
 
 /* Hawker picker */
 .addons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

@@ -55,9 +55,12 @@ create policy "restaurant items are public" on public.restaurant_items
 
 revoke all on public.restaurant_items from anon, authenticated;
 grant select on public.restaurant_items to anon, authenticated;
+-- The loader (nutrition-db/ingest/load_supabase.py) writes with the service role. Newer projects don't grant it
+-- table privileges by default.
+grant select, insert, update, delete on public.restaurant_items to service_role;
 
 -- Search by name with typo tolerance (trigram), ranked:
---   name similarity, then prefix/substring matches on the item name, then SG rows, then Official over Calculated.
+--   name similarity (plus whole-name closeness), then prefix/substring matches on the item name, then SG rows, then Official over Calculated.
 -- p_restaurant_id: restrict to one chain. p_sg_only: only region = 'SG'. p_loggable_only: only per-serving
 -- rows that have calories (per-100 g/ml rows are reference values that need a quantity).
 create or replace function public.search_restaurant_items(
@@ -89,6 +92,8 @@ as $$
     select r.*,
            ( greatest(extensions.word_similarity(p.term, lower(r.item_name)),
                       0.9 * extensions.word_similarity(p.term, r.search_text))
+             -- whole-name similarity breaks ties in favour of the closest name ("zinger" -> "Zinger", not "Smokey Zinger")
+             + 0.2 * extensions.similarity(p.term, lower(r.item_name))
              + case when lower(r.item_name) like p.lit || '%' then 0.30
                     when lower(r.item_name) like '%' || p.lit || '%' then 0.15
                     else 0 end

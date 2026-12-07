@@ -87,6 +87,34 @@ export const IconX = (p: P) => (
     <path d="M18 6 6 18M6 6l12 12" />
   </Svg>
 )
+export const IconUndo = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Svg>
+)
+export const IconBolt = (p: P) => (
+  <Svg {...p}>
+    <path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z" />
+  </Svg>
+)
+export const IconBookmark = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z" />
+  </Svg>
+)
+export const IconClock = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Svg>
+)
+export const IconSearch = (p: P) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Svg>
+)
 export const IconCheck = (p: P) => (
   <Svg {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

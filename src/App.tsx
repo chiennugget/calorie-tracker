@@ -162,7 +162,6 @@ export default function App() {
         <div className="action-pill">
           <button className="action-pill-main" onClick={() => openAdd(slotForNow())}>
             <span className="action-title">Log food</span>
-            <span className="action-sub">Search hawker food, meals or quick add</span>
           </button>
           <button className="action-pill-btn" aria-label="Scan barcode" onClick={() => openAdd(slotForNow(), 'scan')}>
             <IconScan size={24} />

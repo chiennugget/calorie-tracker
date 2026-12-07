@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { MealForm } from '../components/MealForm'
 import { toast } from '../components/toast'
 import { MacroLine, NumberField, Ring, Sheet, fmt, kcal, toNum } from '../components/ui'
-import { IconChevronLeft, IconChevronRight, IconCopy, IconDrop, IconPlus, IconRun, IconX } from '../components/Icons'
+import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDrop, IconPlus, IconRun, IconUndo, IconX } from '../components/Icons'
 import { addDays, formatDayLabel, fromDateKey, today } from '../lib/date'
 import { daySummary, entriesFor, entryTotal, sumEntries } from '../lib/nutrition'
 import { shouldRemindBackup, weekBudget, weekOf } from '../lib/insights'
@@ -65,6 +65,7 @@ function MacroRing({ label, value, goal, cls }: { label: string; value: number; 
         <span>/{goal}g</span>
       </Ring>
       <span className="macro-label">{label}</span>
+      <span className="macro-left">{value > goal ? `${fmt(value - goal)}g over` : `${fmt(goal - value)}g left`}</span>
     </div>
   )
 }
@@ -100,6 +101,7 @@ export function Diary({
   const pct = s.goal > 0 ? Math.min(100, Math.round((s.food.calories / s.goal) * 100)) : 0
   const waterPct = g.waterMl > 0 ? Math.min(100, (s.water / g.waterMl) * 100) : 0
   const exercises = data.exercise.filter((x) => x.date === date)
+  const waterDone = g.waterMl > 0 && s.water >= g.waterMl
 
   return (
     <div className="screen diary">
@@ -168,7 +170,15 @@ export function Diary({
         </section>
       )}
 
-      <h2 className="section-title">Meals</h2>
+      <div className="section-head section-title-row">
+        <h2 className="section-title">Meals</h2>
+        {s.food.calories > 0 && (
+          <span className="section-total">
+            {kcal(s.food.calories)}
+            <span className="unit"> kcal</span>
+          </span>
+        )}
+      </div>
       {MEAL_SLOTS.map((slot) => {
         const list = entriesFor(data, date, slot)
         const total = sumEntries(list)
@@ -184,27 +194,33 @@ export function Diary({
                 <p className="meal-meta">
                   {list.length ? (
                     <>
-                      {kcal(total.calories)} kcal · <MacroLine n={total} />
+                      <b className="meal-kcal">{kcal(total.calories)} kcal</b> · <MacroLine n={total} />
                     </>
                   ) : (
                     'Nothing logged yet'
                   )}
                 </p>
               </div>
+              {list.length > 0 && (
+                <button className="meal-icon-btn" onClick={() => setCopying(slot)} aria-label={`Copy ${SLOT_LABELS[slot]} to another day`}>
+                  <IconCopy size={18} />
+                </button>
+              )}
+              <button className="meal-add" onClick={() => onAdd(slot)} aria-label={`Add to ${SLOT_LABELS[slot]}`}>
+                <IconPlus size={22} strokeWidth={2.4} />
+              </button>
             </header>
             {list.length > 0 && (
               <ul className="meal-items">
                 {list.map((e) => {
                   const t = entryTotal(e)
+                  const sub = `${e.servings !== 1 ? `${fmt(e.servings)} × ` : ''}${e.servingLabel ?? (e.servings !== 1 ? 'serving' : '')}`
                   return (
                     <li key={e.id}>
                       <button className="meal-item" onClick={() => setEditing(e)}>
                         <span className="grow">
                           <span className="item-name">{e.name}</span>
-                          <span className="item-sub">
-                            {e.servings !== 1 ? `${fmt(e.servings)} × ` : ''}
-                            {e.servingLabel ?? (e.servings !== 1 ? 'serving' : '')}
-                          </span>
+                          {sub && <span className="item-sub">{sub}</span>}
                         </span>
                         <span className="kcal">
                           {kcal(t.calories)}
@@ -216,62 +232,64 @@ export function Diary({
                 })}
               </ul>
             )}
-            <div className="meal-actions">
-              <button className="pill-btn" onClick={() => onAdd(slot)}>
-                <IconPlus size={18} strokeWidth={2.4} /> Add
+            {canCopy && (
+              <button
+                className="pill-btn copy-yesterday"
+                onClick={() => {
+                  const copies = store.copyEntries(addDays(date, -1), date, slot)
+                  const n = copies.length
+                  toast(`Copied ${n} item${n === 1 ? '' : 's'} from yesterday`, {
+                    label: 'Undo',
+                    run: () => store.deleteEntries(copies.map((c) => c.id)),
+                  })
+                }}
+              >
+                <IconCopy size={16} /> Copy yesterday's {SLOT_LABELS[slot].toLowerCase()}
               </button>
-              {list.length > 0 && (
-                <button className="pill-btn ghost" onClick={() => setCopying(slot)} aria-label={`Copy ${SLOT_LABELS[slot]} to another day`}>
-                  <IconCopy size={16} /> Copy
-                </button>
-              )}
-              {canCopy && (
-                <button
-                  className="pill-btn ghost"
-                  onClick={() => {
-                    const copies = store.copyEntries(addDays(date, -1), date, slot)
-                    const n = copies.length
-                    toast(`Copied ${n} item${n === 1 ? '' : 's'} from yesterday`, {
-                      label: 'Undo',
-                      run: () => store.deleteEntries(copies.map((c) => c.id)),
-                    })
-                  }}
-                >
-                  <IconCopy size={16} /> Copy yesterday
-                </button>
-              )}
-            </div>
+            )}
           </section>
         )
       })}
 
       <h2 className="section-title">Activity</h2>
-      <section className="water-card">
-        <div className="water-fill" style={{ height: `${waterPct}%` }} />
-        <div className="water-content">
-          <header className="meal-head">
-            <span className="meal-emoji" aria-hidden>
-              <IconDrop size={22} />
-            </span>
-            <div className="grow">
-              <h3>Water</h3>
-              <p className="meal-meta">
-                {displayWater(s.water, data.settings.waterUnit)} of {displayWater(g.waterMl, data.settings.waterUnit)}
-              </p>
-            </div>
-          </header>
-          <div className="row gap wrap">
-            {waterIncrements(data.settings.waterUnit).map((w) => (
-              <button key={w.label} className="pill-btn" onClick={() => store.addWater(date, w.ml)}>
-                {w.label}
-              </button>
-            ))}
-            {s.water > 0 && (
-              <button className="pill-btn ghost" onClick={() => store.addWater(date, -waterIncrements(data.settings.waterUnit)[0].ml)}>
-                Undo
-              </button>
-            )}
+      <section className={`water-card ${waterDone ? 'done' : ''}`}>
+        <header className="meal-head">
+          <span className="meal-emoji" aria-hidden>
+            {waterDone ? <IconCheck size={22} strokeWidth={2.6} /> : <IconDrop size={22} />}
+          </span>
+          <div className="grow">
+            <h3>Water</h3>
+            <p className="meal-meta">
+              {waterDone ? 'Goal reached · ' : ''}
+              <b className="meal-kcal">{displayWater(s.water, data.settings.waterUnit)}</b> of {displayWater(g.waterMl, data.settings.waterUnit)}
+            </p>
           </div>
+          {s.water > 0 && (
+            <button
+              className="meal-icon-btn"
+              aria-label={`Undo ${waterIncrements(data.settings.waterUnit)[0].label}`}
+              onClick={() => store.addWater(date, -waterIncrements(data.settings.waterUnit)[0].ml)}
+            >
+              <IconUndo size={18} />
+            </button>
+          )}
+        </header>
+        <div
+          className="water-bar"
+          role="progressbar"
+          aria-label="Water"
+          aria-valuemin={0}
+          aria-valuemax={g.waterMl}
+          aria-valuenow={Math.round(s.water)}
+        >
+          <div style={{ width: `${waterPct}%` }} />
+        </div>
+        <div className="water-actions">
+          {waterIncrements(data.settings.waterUnit).map((w) => (
+            <button key={w.label} className="pill-btn" onClick={() => store.addWater(date, w.ml)}>
+              {w.label}
+            </button>
+          ))}
         </div>
       </section>
 
@@ -282,8 +300,11 @@ export function Diary({
           </span>
           <div className="grow">
             <h3>Exercise</h3>
-            <p className="meal-meta">{s.exercise ? `${kcal(s.exercise)} kcal burned · not counted in your budget` : 'Nothing logged yet'}</p>
+            <p className="meal-meta">{s.exercise ? <><b className="meal-kcal">{kcal(s.exercise)} kcal</b> burned</> : 'Nothing logged yet'}</p>
           </div>
+          <button className="meal-add" onClick={() => setExerciseOpen(true)} aria-label="Add exercise">
+            <IconPlus size={22} strokeWidth={2.4} />
+          </button>
         </header>
         {exercises.length > 0 && (
           <ul className="meal-items">
@@ -311,11 +332,7 @@ export function Diary({
             ))}
           </ul>
         )}
-        <div className="meal-actions">
-          <button className="pill-btn dark" onClick={() => setExerciseOpen(true)}>
-            <IconPlus size={18} strokeWidth={2.4} /> Add exercise
-          </button>
-        </div>
+        {s.exercise > 0 && <p className="exercise-note">Not added to your calorie budget.</p>}
       </section>
 
       <EntryEditor entry={editing} onClose={() => setEditing(null)} />
@@ -565,7 +582,7 @@ function ExerciseSheet({ open, date, onClose }: { open: boolean; date: DateKey; 
           />
           <NumberField label="Calories burned" value={calories} onChange={setCalories} suffix="kcal" step="1" />
         </div>
-        <p className="muted small">Preset estimates are rough averages — use your watch's number if you have one.</p>
+        <p className="muted small">Preset estimates are rough averages, so use your watch's number if you have one. Exercise isn't added to your calorie budget.</p>
         <button className="btn primary" disabled={toNum(calories) <= 0}>
           Add exercise
         </button>

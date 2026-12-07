@@ -1,0 +1,51 @@
+restaurant_id,name,category,website_sg,audit_note,nutrition_source_status,item_count,sg_item_count,official,calculated,estimated,last_audited
+mcdonalds,McDonald's,Burgers,https://www.mcdonalds.com.sg,Official SG per-item pages. Serving weights not published.,official_sg,221,125,125,96,0,2026-11-27
+kfc,KFC,Fried chicken,https://www.kfc.com.sg,"Official SG table incl. serving grams. Extracted via browser (manual CSV, see docs).",official_sg,161,93,93,68,0,2026-11-27
+burger-king,Burger King,Burgers,https://www.burgerking.com.sg,"No nutrition on BK SG site. Only USDA SR Legacy (US, c.2006-12) and third-party data.",government_us_only,45,0,0,45,0,2026-11-27
+subway,Subway,Sandwiches,https://www.subway.com/en-SG,SG nutrition page has no figures; SG product pages error; 2017 SG PDF is 404. USDA (US) rows only.,government_us_only,33,0,0,33,0,2026-11-27
+starbucks,Starbucks,Coffee,https://www.starbucks.com.sg,Official SG product pages. Food per serving with grams; drinks per 100 ml (+ calculated hot cup sizes).,official_sg,241,241,133,108,0,2026-11-27
+jollibee,Jollibee,Fried chicken,https://jollibee.com.sg,No nutrition on Jollibee SG site. Jollibee US site blocks automated access (403).,none,0,0,0,0,0,2026-11-27
+saizeriya,Saizeriya,Italian (casual),https://www.saizeriya.com.sg,"SG Grand Menu PDF has names/prices only. Japan list (kcal + salt only, no macros) used as flagged fallback.",official_overseas,95,0,95,0,0,2026-11-27
+mos-burger,MOS Burger,Burgers,https://www.mosburger.com.sg,No nutrition on MOS SG site. Official mos.jp nutrition table (Japan) used as flagged fallback.,official_overseas,182,0,182,0,0,2026-11-27
+shake-shack,Shake Shack,Burgers,https://shakeshack.com.sg,SG publishes allergens only. US nutrition PDF blocks automated download (403).,none,0,0,0,0,0,2026-11-27
+4fingers,4Fingers Crispy Chicken,Fried chicken,https://www.4fingers.com.sg,No nutrition published on SG site.,none,0,0,0,0,0,2026-11-27
+wingstop,Wingstop,Chicken wings,https://www.wingstop.com.sg,No nutrition on SG site. US nutrition page is JS-rendered (not yet ingested).,none,0,0,0,0,0,2026-11-27
+texas-chicken,Texas Chicken,Fried chicken,https://sg.texaschicken.com,No nutrition on SG site. No official Church's/Texas Chicken PDF found.,none,0,0,0,0,0,2026-11-27
+popeyes,Popeyes,Fried chicken,https://www.popeyes.com.sg,No nutrition on SG site. USDA SR Legacy (US) rows only.,government_us_only,37,0,0,37,0,2026-11-27
+pizza-hut,Pizza Hut,Pizza,https://www.pizzahut.com.sg,SG site has a menu PDF with names/prices only. USDA SR Legacy (US) rows only.,government_us_only,40,0,0,40,0,2026-11-27
+dominos,Domino's,Pizza,https://www.dominos.com.sg,SG publishes allergens only. Domino's Australia page used as flagged fallback (+ USDA US rows).,official_overseas,282,0,259,23,0,2026-11-27
+stuffd,STUFF'D,Kebabs & burritos,https://www.stuffd.com/sg,Official SG component calculator. Base builds are Calculated sums.,official_sg,129,129,108,21,0,2026-11-27
+ya-kun,Ya Kun Kaya Toast,Kopitiam / toast,https://yakun.com,Official SG NIP PDF covers beverages only. Toast and food: no published nutrition.,official_sg,224,224,140,84,0,2026-11-27
+toast-box,Toast Box,Kopitiam / toast,https://www.toastbox.com.sg,Site under maintenance at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+guzman-y-gomez,Guzman y Gomez,Mexican,https://gyg.com.sg,SG guide (Oct 2026) has allergens/ingredients only. Australian guide used as flagged fallback.,official_overseas,302,0,302,0,0,2026-11-27
+din-tai-fung,Din Tai Fung,Chinese / dumplings,https://www.dintaifung.com.sg,No nutrition published (SG or overseas).,none,0,0,0,0,0,2026-11-27
+old-chang-kee,Old Chang Kee,Local snacks,https://www.oldchangkee.com,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+yoshinoya,Yoshinoya,Japanese rice bowls,https://www.yoshinoya.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+sukiya,Sukiya,Japanese rice bowls,https://www.sukiya.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+pepper-lunch,Pepper Lunch,Japanese teppan,https://www.pepperlunch.com.sg,SG site shows NIPs for bottled soft drinks only; no food nutrition.,none,0,0,0,0,0,2026-11-27
+saladstop,SaladStop!,Salads,https://saladstop.com.sg,Official SG menu data with macros (incl. create-your-own ingredients).,official_sg,184,184,184,0,0,2026-11-27
+tim-hortons,Tim Hortons,Coffee & donuts,https://www.timhortons.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+krispy-kreme,Krispy Kreme,Donuts,https://www.krispykreme.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+coffee-bean,The Coffee Bean & Tea Leaf,Coffee,https://www.coffeebean.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+nandos,Nando's,Peri-peri chicken,https://www.nandos.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+aw,A&W,Burgers & root beer,https://www.awsingapore.com,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+llaollao,llaollao,Frozen yogurt,https://llaollaoweb.com,Site rate-limited automated access (429); no nutrition found.,none,0,0,0,0,0,2026-11-27
+liho,LiHO TEA,Bubble tea,https://www.lihotea.com,SG site unreachable at audit time. Nutri-Grade shown in store only.,none,0,0,0,0,0,2026-11-27
+koi,KOI Thé,Bubble tea,https://www.koithe.com,No nutrition on site. Nutri-Grade shown in store only.,none,0,0,0,0,0,2026-11-27
+gong-cha,Gong Cha,Bubble tea,https://gongcha.com.sg,No nutrition on SG site. Nutri-Grade shown in store only.,none,0,0,0,0,0,2026-11-27
+mr-bean,Mr Bean,Soy drinks & snacks,https://www.mrbean.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+paris-baguette,Paris Baguette,Bakery cafe,https://parisbaguette.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+breadtalk,BreadTalk,Bakery,https://www.breadtalk.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+auntie-annes,Auntie Anne's,Pretzels,https://www.auntieannes.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+luckin,Luckin Coffee,Coffee,https://luckincoffee.com.sg,SG site unreachable at audit time; app-only menu.,none,0,0,0,0,0,2026-11-27
+long-john-silvers,Long John Silver's,Fish & chips,https://www.ljs.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+swensens,Swensen's,Family dining / ice cream,https://www.swensens.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+fish-and-co,Fish & Co.,Western seafood,https://www.fish-co.com,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+astons,Astons,Western grill,https://www.astons.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+genki-sushi,Genki Sushi,Sushi,https://www.genkisushi.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+sushi-express,Sushi Express,Sushi,https://www.sushiexpress.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+crystal-jade,Crystal Jade,Chinese,https://www.crystaljade.com,No nutrition on site.,none,0,0,0,0,0,2026-11-27
+tim-ho-wan,Tim Ho Wan,Dim sum,https://timhowan.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27
+paradise-dynasty,Paradise Dynasty,Chinese / dumplings,https://www.paradisegp.com,No nutrition on site.,none,0,0,0,0,0,2026-11-27
+pastamania,PastaMania,Pasta,https://www.pastamania.com.sg,No nutrition on SG site.,none,0,0,0,0,0,2026-11-27
+collins,Collin's,Western grill,https://www.collins.com.sg,SG site unreachable at audit time; no nutrition found.,none,0,0,0,0,0,2026-11-27

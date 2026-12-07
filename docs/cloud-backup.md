@@ -31,7 +31,7 @@ Go to **Authentication** → **Emails** → **Set up SMTP** → **Enable custom 
 | Field | Value |
 |---|---|
 | Sender email / Username | your Gmail address |
-| Sender name | Calorie Tracker |
+| Sender name | Caltrack |
 | Host / Port | `smtp.gmail.com` / `465` |
 | Password | the app password, without spaces |
 
@@ -40,11 +40,11 @@ Go to **Authentication** → **Emails** → **Set up SMTP** → **Enable custom 
 Still on **Authentication** → **Emails**, open the **Magic Link** template.
 Do the same for **Confirm signup**, which the very first sign-in may use.
 
-1. Set the subject to `Your Calorie Tracker code`.
+1. Set the subject to `Your Caltrack code`.
 2. In **Source**, replace the body with:
 
    ```html
-   <h2>Your Calorie Tracker code</h2>
+   <h2>Your Caltrack code</h2>
    <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
    <p>It expires in an hour. If you didn't ask for it, ignore this email.</p>
    ```

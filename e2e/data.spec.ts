@@ -11,7 +11,7 @@ test('backup reminder downloads a backup and goes away', async ({ page }) => {
   const download = page.waitForEvent('download')
   await reminder.getByRole('button', { name: 'Download backup' }).click()
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^calorie-tracker-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^caltrack-backup-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(reminder).toBeHidden()
   expect((await readData(page)).meta.lastBackupAt).toBeGreaterThan(Date.now() - 60_000)
 })

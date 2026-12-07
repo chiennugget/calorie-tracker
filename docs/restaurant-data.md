@@ -1,6 +1,9 @@
 # Restaurant nutrition data (Supabase)
 
-Two server-side pieces back restaurant food search. The app doesn't use either yet; wiring up the search UI is a later task.
+Two server-side pieces back restaurant food search in **Add food → Search**:
+our table is searched as you type (the "Restaurants" section), and FatSecret runs when you press Search
+("More restaurant & brand items", with the required "Powered by fatsecret" link). Code: `src/lib/restaurantApi.ts`,
+`src/components/MenuItemPicker.tsx`. Both use the cloud-backup build variables, so without them the sections stay hidden.
 
 | Piece | What | Stores data? |
 |---|---|---|

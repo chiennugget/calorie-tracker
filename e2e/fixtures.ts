@@ -173,6 +173,40 @@ export async function signedIn(page: Page) {
   )
 }
 
+// ---------- Fake restaurant search (search_restaurant_items RPC + fatsecret-search function) ----------
+
+export const ZINGER_ROW = {
+  item_id: 'kfc__zinger', restaurant_id: 'kfc', restaurant_name: 'KFC', item_name: 'Zinger', variant: null, category: 'Burger',
+  basis: 'per_serving', serving_size_g: 202, serving_size_ml: null, calories_kcal: 509, protein_g: 30, carbs_g: 41, fat_g: 24,
+  confidence: 'Official', region: 'SG', notes: null, source_name: 'KFC Singapore nutrition table', source_url: 'https://www.kfc.com.sg',
+}
+export const LATTE_ROW = {
+  ...ZINGER_ROW, item_id: 'starbucks__latte', restaurant_id: 'starbucks', restaurant_name: 'Starbucks', item_name: 'Caffè Latte',
+  variant: 'per 100 ml', basis: 'per_100ml', serving_size_g: null, serving_size_ml: 354, calories_kcal: 45, protein_g: 2.9, carbs_g: 4.4, fat_g: 1.7,
+}
+export const FATSECRET_FOOD = {
+  id: '42', name: 'Chicken Sandwich', brand: 'Shake Shack', type: 'Brand', url: 'https://foods.fatsecret.com/x', serving: '1 sandwich',
+  serving_g: null, calories_kcal: 550, protein_g: 33, carbs_g: 46, fat_g: 25, confidence: 'Estimated', source: 'fatsecret',
+}
+
+/** Answers restaurant searches with `rows` and FatSecret searches with `foods` (or an error when `foods` is null). */
+export async function mockRestaurants(page: Page, rows: object[], foods: object[] | null = [FATSECRET_FOOD]) {
+  const calls = { rpc: 0, fatsecret: 0 }
+  await page.route(`${SUPABASE_URL}/rest/v1/rpc/search_restaurant_items`, (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS })
+    calls.rpc++
+    return r.fulfill({ status: 200, headers: CORS, json: rows })
+  })
+  await page.route(`${SUPABASE_URL}/functions/v1/fatsecret-search`, (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS })
+    calls.fatsecret++
+    return foods
+      ? r.fulfill({ status: 200, headers: CORS, json: { foods, total: foods.length, attribution: { text: 'Powered by fatsecret', url: 'https://www.fatsecret.com' } } })
+      : r.fulfill({ status: 500, headers: CORS, json: { error: 'FatSecret credentials are not configured' } })
+  })
+  return calls
+}
+
 // Never hit the real Open Food Facts API (or Supabase) from tests; individual tests can override this.
 test.beforeEach(async ({ page }) => {
   await page.route('https://world.openfoodfacts.org/**', (r) => r.fulfill({ status: 200, json: { products: [] } }))

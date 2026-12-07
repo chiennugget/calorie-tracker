@@ -31,7 +31,7 @@ export default defineConfig({
     // Built into its own folder with a fake Supabase project (mocked in e2e/fixtures.ts),
     // so it never overwrites the real `dist` that CI deploys.
     command: `npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort`,
-    env: { VITE_SUPABASE_URL: 'https://e2e-project.supabase.co', VITE_SUPABASE_ANON_KEY: 'e2e-anon-key' },
+    env: { VITE_SUPABASE_URL: 'https://e2e-project.supabase.co', VITE_SUPABASE_ANON_KEY: 'e2e-anon-key', VITE_FATSECRET_ENABLED: 'true' },
     url: BASE,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

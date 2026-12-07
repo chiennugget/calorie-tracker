@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconCheck, IconPlus } from './Icons'
+import { IconBolt, IconBookmark, IconCheck, IconClock, IconPlus, IconScan, IconSearch } from './Icons'
 import { lookupBarcode, searchFoods, type FoodProduct } from '../lib/foodApi'
 import { formatDayLabel } from '../lib/date'
 import { store } from '../lib/useStore'
@@ -10,7 +10,7 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { FoodPicker, type PickedFood } from './FoodPicker'
 import { MealForm } from './MealForm'
 import { toast } from './toast'
-import { MacroLine, NumberField, Segmented, Sheet, fmt, kcal, toNum } from './ui'
+import { MacroLine, NumberField, Sheet, fmt, kcal, toNum } from './ui'
 import { HawkerPicker } from './HawkerPicker'
 import { POPULAR_SG_DISHES, searchSgDishes, type SgDish } from '../lib/sgFoods'
 import { menuItemSummary, searchFatSecret, searchRestaurantItems, type MenuItem } from '../lib/restaurantApi'
@@ -22,6 +22,14 @@ const RESTAURANT_TARGET = cloudConfigured ? { url: SUPABASE_URL, key: SUPABASE_A
 const FATSECRET_TARGET = fatSecretEnabled ? RESTAURANT_TARGET : null
 
 export type Tab = 'quick' | 'meals' | 'recent' | 'search' | 'scan'
+
+const SOURCE_TABS: { value: Tab; label: string; Icon: typeof IconBolt }[] = [
+  { value: 'quick', label: 'Quick', Icon: IconBolt },
+  { value: 'meals', label: 'Saved', Icon: IconBookmark },
+  { value: 'recent', label: 'Recent', Icon: IconClock },
+  { value: 'search', label: 'Search', Icon: IconSearch },
+  { value: 'scan', label: 'Scan', Icon: IconScan },
+]
 
 export function AddFoodSheet({
   open,
@@ -81,24 +89,30 @@ export function AddFoodSheet({
 
   return (
     <Sheet tall open={open} onClose={onClose} title={`Add to ${formatDayLabel(date)}`}>
-      <div className="slot-pick">
+      <div className="slot-pick" role="group" aria-label="Meal">
         {MEAL_SLOTS.map((s) => (
-          <button key={s} className={`chip ${s === slot ? 'active' : ''}`} onClick={() => setSlot(s)}>
+          <button key={s} className={`chip ${s === slot ? 'active' : ''}`} aria-pressed={s === slot} onClick={() => setSlot(s)}>
             {SLOT_LABELS[s]}
           </button>
         ))}
       </div>
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'quick', label: 'Quick add' },
-          { value: 'meals', label: 'My meals' },
-          { value: 'recent', label: 'Recent' },
-          { value: 'search', label: 'Search' },
-          { value: 'scan', label: 'Scan' },
-        ]}
-      />
+      <div className="source-tabs" role="tablist" aria-label="Add from">
+        {SOURCE_TABS.map(({ value, label, Icon }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            className={tab === value ? 'active' : ''}
+            onClick={() => setTab(value)}
+          >
+            <span className="source-icon">
+              <Icon size={20} strokeWidth={tab === value ? 2.4 : 2} />
+            </span>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="tab-body">
         {tab === 'quick' && (
           <MealForm
@@ -221,9 +235,9 @@ function SavedMealsTab({ meals, onAdd, onGoQuick }: { meals: SavedMeal[]; onAdd:
     )
   return (
     <div className="stack">
-      <div className="row gap">
-        <input className="grow" placeholder="Filter my meals" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
+      <div className="row gap filter-row">
+        <input type="search" className="grow" placeholder="Filter my meals" aria-label="Filter my meals" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="sort-select" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
           <option value="used">Most used</option>
           <option value="recent">Recent</option>
           <option value="az">A–Z</option>
@@ -394,34 +408,49 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
   const sg = useMemo(() => searchSgDishes(q, 8), [q])
   const restaurants = useRestaurantSearch(q)
 
-  const run = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const term = q.trim()
-    if (!term) return
+  // Packaged foods (Open Food Facts) search on their own once typing pauses. OFF rate-limits busy clients, so
+  // it's one request per pause, never per keystroke; the button runs it at once (or retries after an error).
+  const latest = useRef('')
+  const requested = useRef('')
+  const run = useCallback(async (term: string, force = false) => {
+    if (!term || (!force && requested.current === term)) return
+    requested.current = term
     setLoading(true)
     setError(null)
     setMoreFailed(false)
     // FatSecret runs alongside Open Food Facts; it's optional, so its failure never blocks results.
     const fatSecret = FATSECRET_TARGET
       ? searchFatSecret(FATSECRET_TARGET, term).then(
-          (items) => setMore(items),
+          (items) => latest.current === term && setMore(items),
           () => {
+            if (latest.current !== term) return
             setMore(null)
             setMoreFailed(true)
           },
         )
       : Promise.resolve()
     try {
-      setResults(await searchFoods(term))
-      setSearchedFor(term)
+      const found = await searchFoods(term)
+      if (latest.current === term) setResults(found)
     } catch {
-      setError("Packaged-food search isn't responding right now. Hawker dishes above still work, or try again in a minute.")
+      if (latest.current === term) {
+        requested.current = ''
+        setError("Packaged-food search isn't responding right now. Hawker dishes and restaurants above still work. Tap search on your keyboard to try again.")
+      }
     } finally {
       await fatSecret
-      setSearchedFor(term)
-      setLoading(false)
+      if (latest.current === term) {
+        setSearchedFor(term)
+        setLoading(false)
+      }
     }
-  }
+  }, [])
+  const term = q.trim()
+  useEffect(() => {
+    if (term.length < 3) return
+    const t = setTimeout(() => run(term), 900)
+    return () => clearTimeout(t)
+  }, [term, run])
 
   if (dish) return <HawkerPicker dish={dish} onBack={() => setDish(null)} onAdd={(f) => { onAdd(f); setDish(null) }} />
   if (menuItem)
@@ -430,15 +459,24 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
 
   return (
     <div className="stack">
-      <form className="row gap" onSubmit={run}>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          run(term, !!error || requested.current !== term)
+        }}
+      >
         <input
-          className="grow"
           type="search"
+          aria-label="Search foods"
           placeholder="e.g. chicken rice, milo, oat milk"
           value={q}
           onChange={(e) => {
             setQ(e.target.value)
+            latest.current = e.target.value.trim()
             if (e.target.value.trim() !== searchedFor) {
+              setLoading(false)
+              setError(null)
               setResults(null)
               setMore(null)
               setMoreFailed(false)
@@ -446,9 +484,6 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
           }}
           enterKeyHint="search"
         />
-        <button className="btn primary" disabled={loading || !q.trim()}>
-          {loading ? <span className="spinner small" aria-label="Searching" /> : 'Search'}
-        </button>
       </form>
 
       {!q.trim() && (
@@ -484,9 +519,9 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
         </section>
       )}
 
-      {q.trim() && !results && !loading && !error && (
-        <p className="muted small">
-          Press Search to also look up packaged foods (Open Food Facts){FATSECRET_TARGET ? ' and more restaurant items' : ''}.
+      {loading && (
+        <p className="muted small search-status" aria-live="polite">
+          <span className="spinner small-dark" aria-hidden /> Looking up packaged foods{FATSECRET_TARGET ? ' and more restaurant items' : ''}…
         </p>
       )}
       {error && <p className="hint warn">{error}</p>}

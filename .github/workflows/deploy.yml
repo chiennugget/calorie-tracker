@@ -11,9 +11,11 @@ permissions:
   pages: write
   id-token: write
 
+# One queue per branch, so a PR's checks can never cancel a main deploy. Newer pushes to a PR
+# cancel its older run; main deploys queue and always finish.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

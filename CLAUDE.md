@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A free, private calorie/macro/weight tracker. It's a React + TypeScript PWA built with Vite and hosted on GitHub Pages at `https://chiennugget.github.io/calorie-tracker/`. The user is in Singapore, so hawker food matters. The plan is to port it to React Native later, which shapes the architecture (see below).
+Caltrack is a free, private calorie/macro/weight tracker. It's a React + TypeScript PWA built with Vite and hosted on GitHub Pages at `https://chiennugget.github.io/calorie-tracker/`. The user is in Singapore, so hawker food matters. The plan is to port it to React Native later, which shapes the architecture (see below).
 
 ## Commands
 

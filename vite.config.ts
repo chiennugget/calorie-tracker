@@ -14,18 +14,18 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Calorie Tracker',
-        short_name: 'Calories',
+        name: 'Caltrack',
+        short_name: 'Caltrack',
         description: 'Free, private calorie, macro and weight tracker.',
-        theme_color: '#1f8a5b',
-        background_color: '#f4f5f7',
+        theme_color: '#b5e254',
+        background_color: '#b5e254',
         display: 'standalone',
         start_url: base,
         scope: base,
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

@@ -18,7 +18,7 @@ export function downloadFile(name: string, content: string, type: string) {
 /** Downloads a full JSON backup and records when it happened (drives the backup reminder). */
 export function downloadBackup(data: AppData) {
   const stamped = { ...data, meta: { ...data.meta, lastBackupAt: Date.now() } }
-  downloadFile(`calorie-tracker-backup-${today()}.json`, serialiseData(stamped), 'application/json')
+  downloadFile(`caltrack-backup-${today()}.json`, serialiseData(stamped), 'application/json')
   store.updateMeta({ lastBackupAt: stamped.meta.lastBackupAt })
 }
 
@@ -28,14 +28,14 @@ export function downloadBackup(data: AppData) {
  * sharing isn't supported) it downloads the file. Returns false if cancelled.
  */
 export async function shareBackup(data: AppData): Promise<boolean> {
-  const name = `calorie-tracker-backup-${today()}.json`
+  const name = `caltrack-backup-${today()}.json`
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   if (touch && typeof navigator.canShare === 'function' && typeof File === 'function') {
     const stamped = { ...data, meta: { ...data.meta, lastBackupAt: Date.now() } }
     const file = new File([serialiseData(stamped)], name, { type: 'application/json' })
     if (navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Calorie Tracker backup' })
+        await navigator.share({ files: [file], title: 'Caltrack backup' })
         store.updateMeta({ lastBackupAt: stamped.meta.lastBackupAt })
         return true
       } catch (err) {

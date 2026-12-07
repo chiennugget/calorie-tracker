@@ -367,7 +367,7 @@ function DataCard({ data, cloud }: { data: AppData; cloud: CloudState }) {
               toast('Backup restored')
             }
           } catch (err) {
-            toast(err instanceof Error && /newer/.test(err.message) ? err.message : "That file isn't a valid Calorie Tracker backup.")
+            toast(err instanceof Error && /newer/.test(err.message) ? err.message : "That file isn't a valid Caltrack backup.")
           }
         }}
       />

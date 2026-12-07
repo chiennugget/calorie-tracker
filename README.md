@@ -1,6 +1,6 @@
-# Calorie Tracker
+# Caltrack
 
-A free, private calorie and macro tracker with the everyday MyFitnessPal features and no paywall. It runs in the browser and can be installed to your phone's home screen as a PWA. All data stays on your device.
+Caltrack is a free, private calorie and macro tracker with the everyday MyFitnessPal features and no paywall. It runs in the browser and can be installed to your phone's home screen as a PWA. All data stays on your device.
 
 **Live app:** https://chiennugget.github.io/calorie-tracker/
 

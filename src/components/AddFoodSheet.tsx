@@ -14,11 +14,12 @@ import { MacroLine, NumberField, Segmented, Sheet, fmt, kcal, toNum } from './ui
 import { HawkerPicker } from './HawkerPicker'
 import { POPULAR_SG_DISHES, searchSgDishes, type SgDish } from '../lib/sgFoods'
 import { menuItemSummary, searchFatSecret, searchRestaurantItems, type MenuItem } from '../lib/restaurantApi'
-import { SUPABASE_ANON_KEY, SUPABASE_URL, cloudConfigured } from '../cloud/config'
+import { SUPABASE_ANON_KEY, SUPABASE_URL, cloudConfigured, fatSecretEnabled } from '../cloud/config'
 import { ConfidenceBadge, FatSecretAttribution, MenuItemPicker } from './MenuItemPicker'
 
 // Restaurant search lives in the same Supabase project as cloud backup (public key, read-only data).
 const RESTAURANT_TARGET = cloudConfigured ? { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } : null
+const FATSECRET_TARGET = fatSecretEnabled ? RESTAURANT_TARGET : null
 
 export type Tab = 'quick' | 'meals' | 'recent' | 'search' | 'scan'
 
@@ -401,8 +402,8 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
     setError(null)
     setMoreFailed(false)
     // FatSecret runs alongside Open Food Facts; it's optional, so its failure never blocks results.
-    const fatSecret = RESTAURANT_TARGET
-      ? searchFatSecret(RESTAURANT_TARGET, term).then(
+    const fatSecret = FATSECRET_TARGET
+      ? searchFatSecret(FATSECRET_TARGET, term).then(
           (items) => setMore(items),
           () => {
             setMore(null)
@@ -485,7 +486,7 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
 
       {q.trim() && !results && !loading && !error && (
         <p className="muted small">
-          Press Search to also look up packaged foods (Open Food Facts){RESTAURANT_TARGET ? ' and more restaurant items' : ''}.
+          Press Search to also look up packaged foods (Open Food Facts){FATSECRET_TARGET ? ' and more restaurant items' : ''}.
         </p>
       )}
       {error && <p className="hint warn">{error}</p>}

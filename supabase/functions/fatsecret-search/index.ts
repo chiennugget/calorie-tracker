@@ -7,7 +7,9 @@
 //
 // Secrets (set with `supabase secrets set` or in the dashboard): FATSECRET_CLIENT_ID, FATSECRET_CLIENT_SECRET.
 // FatSecret checks the caller's IP against an allowlist, and Edge Functions have no fixed egress IP, so the
-// FatSecret app's allowlist must be 0.0.0.0/0.
+// FatSecret app's allowlist must be 0.0.0.0/0 (CIDR ranges need FatSecret Premier).
+// Optional secret FATSECRET_REGION (e.g. "SG", Premier only): search that market's database instead of the
+// default (mostly US) one.
 //
 // Request:  GET ?q=zinger&page=0&max=20   (or POST {"q": "...", "page": 0, "max": 20})
 // Response: { foods: [...], page, max, total, attribution: { text, url } }
@@ -111,6 +113,8 @@ async function search(q: string, page: number, max: number) {
     page_number: String(page),
     max_results: String(max),
   });
+  const region = Deno.env.get("FATSECRET_REGION");
+  if (region) params.set("region", region);
   let attempt = 0;
   while (true) {
     const res = await fetch(`${API_URL}?${params}`, { headers: { Authorization: `Bearer ${await getToken()}` } });

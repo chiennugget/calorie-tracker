@@ -13,8 +13,8 @@ import { displayWater, waterIncrements } from '../lib/units'
 import { store } from '../lib/useStore'
 import type { AppData, DateKey, FoodEntry, MealSlot } from '../lib/types'
 import { MEAL_SLOTS, SLOT_LABELS } from '../lib/types'
+import { MEAL_EMOJI } from '../components/mealEmoji'
 
-const MEAL_EMOJI: Record<MealSlot, string> = { breakfast: '🍳', lunch: '🍜', dinner: '🍛', snacks: '🧋' }
 
 function WeekStrip({ date, setDate, data }: { date: DateKey; setDate: (d: DateKey) => void; data: AppData }) {
   const days = weekOf(date)

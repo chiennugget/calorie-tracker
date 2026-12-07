@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Segmented, fmt, kcal } from '../components/ui'
+import { Segmented, fmt, kcal, signed } from '../components/ui'
 import { formatShort, fromDateKey, lastNDays, today } from '../lib/date'
 import { daySummary, entriesFor, loggingStreak, sumEntries, trendWeights } from '../lib/nutrition'
 import { adaptiveCalorieGoal, estimateTdee, projectGoalDate } from '../lib/insights'
@@ -9,6 +9,7 @@ import { toast } from '../components/toast'
 import { displayWeight } from '../lib/units'
 import type { AppData } from '../lib/types'
 import { MEAL_SLOTS, SLOT_LABELS } from '../lib/types'
+import { MEAL_EMOJI } from '../components/mealEmoji'
 
 export function Progress({ data }: { data: AppData }) {
   const [range, setRange] = useState<'7' | '30' | '90'>('7')
@@ -43,6 +44,12 @@ export function Progress({ data }: { data: AppData }) {
     const total = logged.reduce((a, s) => a + sumEntries(entriesFor(data, s.date, slot)).calories, 0)
     return { slot, avg: logged.length ? total / logged.length : 0 }
   })
+  const slotTotal = bySlot.reduce((a, b) => a + b.avg, 0)
+
+  // Round y-axis steps (500 kcal, or 1,000 above 3,000) that always clear the goal line.
+  const yTop = Math.max(goal * 1.08, ...chart.map((c) => c.calories))
+  const yStep = yTop > 3000 ? 1000 : 500
+  const yTicks = Array.from({ length: Math.ceil(yTop / yStep) + 1 }, (_, i) => i * yStep)
 
   const t = today()
   const tdeeEst = useMemo(() => estimateTdee(data, t), [data, t])
@@ -101,7 +108,8 @@ export function Progress({ data }: { data: AppData }) {
                 tick={{ fontSize: 11, fill: 'var(--muted)' }}
                 axisLine={false}
                 tickLine={false}
-                domain={[0, (max: number) => Math.ceil(Math.max(max, goal * 1.08) / 100) * 100]}
+                domain={[0, yTicks.at(-1)!]}
+                ticks={yTicks}
               />
               <Tooltip
                 labelFormatter={(l) => formatShort(String(l))}
@@ -157,14 +165,31 @@ export function Progress({ data }: { data: AppData }) {
       </section>
 
       <section className="card">
-        <h3>Calories by meal (avg)</h3>
-        <ul className="list">
-          {bySlot.map((b) => (
-            <li key={b.slot} className="list-item row between">
-              <span>{SLOT_LABELS[b.slot]}</span>
-              <span className="kcal">{kcal(b.avg)}</span>
-            </li>
-          ))}
+        <h3>Calories by meal</h3>
+        <p className="muted small">Average per logged day</p>
+        <ul className="meal-share">
+          {bySlot.map((b) => {
+            const share = slotTotal > 0 ? (b.avg / slotTotal) * 100 : 0
+            return (
+              <li key={b.slot} className={b.slot}>
+                <span className="meal-dot" aria-hidden>
+                  {MEAL_EMOJI[b.slot]}
+                </span>
+                <div className="grow">
+                  <div className="row between">
+                    <span className="item-name">{SLOT_LABELS[b.slot]}</span>
+                    <span className="kcal">
+                      {kcal(b.avg)}
+                      <span className="unit"> kcal</span>
+                    </span>
+                  </div>
+                  <div className="share-bar" aria-hidden>
+                    <div style={{ width: `${share}%` }} />
+                  </div>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </section>
 
@@ -175,9 +200,13 @@ export function Progress({ data }: { data: AppData }) {
           if (t.length < 2) return <p className="muted">Log weigh-ins on the Weight tab to see changes here.</p>
           const diff = t.at(-1)!.trend - t[0].trend
           return (
-            <p>
-              Trend weight {diff <= 0 ? 'down' : 'up'} <b>{Math.abs(displayWeight(diff, unit))} {unit}</b> over this period.
-            </p>
+            <div className="weight-change">
+              <p className={`weight-change-value ${diff <= 0 ? 'down' : 'up'}`}>
+                {signed(diff, displayWeight(Math.abs(diff), unit))}
+                <span className="unit"> {unit}</span>
+              </p>
+              <p className="muted small">Trend weight change over the last {range} days</p>
+            </div>
           )
         })()}
       </section>

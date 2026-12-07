@@ -457,6 +457,32 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
 .bar.over > div { background: var(--bad); }
 
+/* Weight: summary first, then a one-row log form */
+.weight-hero { gap: 4px; }
+.weight-number { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.weight-number .unit, .weight-change-value .unit { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); }
+.weight-sub { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.weight-sub b { color: var(--text); font-weight: 700; }
+.goal-progress { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
+.goal-progress .bar > div { background: var(--good); }
+.weigh-row { display: flex; align-items: flex-end; gap: 8px; }
+.weigh-row .field { flex: 1; }
+.weigh-row .btn { flex-shrink: 0; min-width: 96px; }
+
+/* Progress: meal share bars and a value-first weight change */
+.meal-share { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.meal-share li { display: flex; align-items: center; gap: 12px; }
+.meal-dot { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; flex-shrink: 0; }
+.meal-share li.breakfast .meal-dot { background: var(--breakfast); }
+.meal-share li.lunch .meal-dot { background: var(--lunch); }
+.meal-share li.dinner .meal-dot { background: var(--dinner); }
+.meal-share li.snacks .meal-dot { background: var(--snacks); }
+.share-bar { height: 6px; margin-top: 6px; border-radius: 99px; background: var(--grid); overflow: hidden; }
+.share-bar > div { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.weight-change { display: flex; flex-direction: column; gap: 2px; }
+.weight-change-value { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.weight-change-value.down { color: var(--good); }
+
 /* ---------- Settings ---------- */
 .menu { list-style: none; margin: 0; padding: 6px; gap: 0; }
 .menu li + li button { border-top: 1px solid var(--border); }

@@ -19,6 +19,7 @@ export function Weight({ data }: { data: AppData }) {
   const [value, setValue] = useState(todays ? String(displayWeight(todays.weightKg, unit)) : '')
   const [note, setNote] = useState('')
   const [range, setRange] = useState<Range>('90')
+  const [more, setMore] = useState(false)
 
   const series = useMemo(() => trendWeights(data.weighIns), [data.weighIns])
   const visible = useMemo(() => {
@@ -40,9 +41,46 @@ export function Weight({ data }: { data: AppData }) {
 
   const change = (from?: number, to?: number) =>
     from === undefined || to === undefined ? '—' : `${signed(to - from, displayWeight(Math.abs(to - from), unit))} ${unit}`
+  // Progress from where you started towards the goal weight, 0–100.
+  const goalPct =
+    goalKg && first && latest && first.trend !== goalKg
+      ? Math.max(0, Math.min(100, ((first.trend - latest.trend) / (first.trend - goalKg)) * 100))
+      : null
+  const exists = data.weighIns.some((w) => w.date === date)
 
   return (
     <div className="screen">
+      {latest && (
+        <section className="card weight-hero" aria-label="Weight summary">
+          <p className="eyebrow">Trend weight</p>
+          <p className="weight-number">
+            {displayWeight(latest.trend, unit)}
+            <span className="unit"> {unit}</span>
+          </p>
+          <p className="weight-sub">
+            Last weigh-in {displayWeight(latest.weight, unit)} {unit}
+            {weekAgo && <> · <b>{change(weekAgo.trend, latest.trend)}</b> this week</>}
+          </p>
+          {goalKg && goalPct !== null && (
+            <div className="goal-progress">
+              <div className="bar" role="progressbar" aria-label="Progress to goal weight" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalPct)}>
+                <div style={{ width: `${goalPct}%` }} />
+              </div>
+              <p className="row between small">
+                <span>
+                  <b>{change(latest.trend, goalKg).replace(/^[+\u2212]/, '')}</b> to {displayWeight(goalKg, unit)} {unit}
+                </span>
+                {projection && (
+                  <span className="muted">
+                    ETA {fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="card">
         <h3>Log weigh-in</h3>
         <form
@@ -56,55 +94,39 @@ export function Weight({ data }: { data: AppData }) {
             toast(`Logged ${v} ${unit} for ${formatDayLabel(date).toLowerCase()}`)
           }}
         >
-          <div className="grid-2">
+          <div className="weigh-row">
             <NumberField label="Weight" value={value} onChange={setValue} suffix={unit} step="0.1" />
-            <label className="field">
-              <span>Date</span>
-              <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
-            </label>
+            <button className="btn primary" disabled={toNum(value) <= 0}>
+              {exists ? 'Update' : 'Save'}
+            </button>
           </div>
-          <label className="field">
-            <span>Note (optional)</span>
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after holiday" />
-          </label>
-          <button className="btn primary" disabled={toNum(value) <= 0}>
-            {data.weighIns.some((w) => w.date === date) ? 'Update weigh-in' : 'Save weigh-in'}
-          </button>
-          <p className="muted small">Tip: weigh in first thing in the morning, after the bathroom, for consistent numbers.</p>
+          {more ? (
+            <div className="grid-2">
+              <label className="field">
+                <span>Date</span>
+                <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>Note (optional)</span>
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after holiday" />
+              </label>
+            </div>
+          ) : (
+            <button type="button" className="link small text-left" onClick={() => setMore(true)}>
+              {date === today() ? 'Today' : formatDayLabel(date)} · Change date or add a note
+            </button>
+          )}
+          <p className="muted small">Weigh in first thing in the morning, after the bathroom, for consistent numbers.</p>
         </form>
       </section>
 
       {latest && (
         <section className="card">
-          <div className="stats">
-            <div>
-              <b>{displayWeight(latest.weight, unit)}</b>
-              <span>Current ({unit})</span>
-            </div>
-            <div>
-              <b>{displayWeight(latest.trend, unit)}</b>
-              <span>Trend</span>
-            </div>
-            <div>
-              <b>{change(weekAgo?.trend, latest.trend)}</b>
-              <span>7-day change</span>
-            </div>
-            <div>
-              <b>{change(first?.weight, latest.weight)}</b>
-              <span>Total change</span>
-            </div>
-            {goalKg && (
-              <div>
-                <b>{change(latest.trend, goalKg).replace(/^[+\u2212]/, '')}</b>
-                <span>To goal</span>
-              </div>
-            )}
-            {projection && (
-              <div>
-                <b>{fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b>
-                <span>Goal ETA</span>
-              </div>
-            )}
+          <div className="row between">
+            <h3>Trend</h3>
+            <span className="muted small">
+              {change(first?.weight, latest.weight)} since {formatShort(first?.date ?? today())}
+            </span>
           </div>
           <Segmented
             value={range}

@@ -5,7 +5,7 @@ test('quick add a meal, then edit and delete it with undo', async ({ page }) => 
   await page.goto('./')
   await page.locator('.meal-card.dinner').getByRole('button', { name: 'Add' }).click()
   const sheet = page.getByRole('dialog')
-  await sheet.getByRole('tab', { name: 'Quick add' }).or(sheet.getByRole('button', { name: 'Quick add' })).first().click()
+  await sheet.getByRole('tab', { name: 'Quick', exact: true }).or(sheet.getByRole('button', { name: 'Quick', exact: true })).first().click()
   await sheet.getByLabel('Name').fill('Nasi lemak')
   await sheet.getByLabel('Calories').fill('650')
   await sheet.getByRole('button', { name: 'Add to diary' }).click()
@@ -44,8 +44,26 @@ test('packaged food search shows a friendly error when Open Food Facts is down',
   await page.getByRole('button', { name: /Log food/ }).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('searchbox').fill('oat milk')
-  await sheet.getByRole('button', { name: 'Search', exact: true }).click()
+  await sheet.getByRole('searchbox').press('Enter')
   await expect(sheet.getByText(/isn't responding/)).toBeVisible({ timeout: 15_000 })
+})
+
+test('packaged foods search on their own once typing pauses, once per term', async ({ page }) => {
+  await seed(page, seedData())
+  let calls = 0
+  await page.route('https://world.openfoodfacts.org/**', (r) => {
+    calls++
+    return r.fulfill({ status: 200, json: { products: [] } })
+  })
+  await page.goto('./')
+  await page.getByRole('button', { name: /Log food/ }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('tab', { name: 'Search' }).click()
+  await sheet.getByRole('searchbox').pressSequentially('oat milk', { delay: 40 })
+  await expect(sheet.getByRole('heading', { name: 'Packaged foods' })).toBeVisible()
+  await sheet.getByRole('searchbox').press('Enter')
+  await page.waitForTimeout(1200)
+  expect(calls).toBe(1)
 })
 
 test('recent tab: usual foods and re-logging a whole meal', async ({ page }) => {

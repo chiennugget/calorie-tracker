@@ -195,6 +195,12 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .hint { font-size: 0.85rem; color: var(--muted); }
 .hint.warn { background: var(--warn-bg); color: var(--warn-ink); padding: 10px 12px; border-radius: 12px; }
 .hint.ok { background: var(--accent-soft); color: var(--accent); padding: 10px 12px; border-radius: 12px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; vertical-align: 1px; }
+.badge.official { background: var(--accent-soft); color: var(--accent); }
+.badge.calculated { border: 1px solid currentColor; color: var(--text); opacity: 1; }
+.badge.estimated { background: var(--warn-bg); color: var(--warn-ink); }
+.attribution { color: inherit; font-weight: 600; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 
 /* ---------- Buttons ---------- */
 .btn { border: 1.5px solid var(--border); background: var(--card); padding: 12px 20px; border-radius: 999px; min-height: 48px; font-weight: 650; cursor: pointer; letter-spacing: -0.01em; }

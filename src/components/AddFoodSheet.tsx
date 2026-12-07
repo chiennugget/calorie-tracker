@@ -13,6 +13,13 @@ import { toast } from './toast'
 import { MacroLine, NumberField, Segmented, Sheet, fmt, kcal, toNum } from './ui'
 import { HawkerPicker } from './HawkerPicker'
 import { POPULAR_SG_DISHES, searchSgDishes, type SgDish } from '../lib/sgFoods'
+import { menuItemSummary, searchFatSecret, searchRestaurantItems, type MenuItem } from '../lib/restaurantApi'
+import { SUPABASE_ANON_KEY, SUPABASE_URL, cloudConfigured, fatSecretEnabled } from '../cloud/config'
+import { ConfidenceBadge, FatSecretAttribution, MenuItemPicker } from './MenuItemPicker'
+
+// Restaurant search lives in the same Supabase project as cloud backup (public key, read-only data).
+const RESTAURANT_TARGET = cloudConfigured ? { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } : null
+const FATSECRET_TARGET = fatSecretEnabled ? RESTAURANT_TARGET : null
 
 export type Tab = 'quick' | 'meals' | 'recent' | 'search' | 'scan'
 
@@ -331,6 +338,48 @@ function SgDishRow({ dish, onPick }: { dish: SgDish; onPick: () => void }) {
   )
 }
 
+function MenuItemRow({ item, onPick }: { item: MenuItem; onPick: () => void }) {
+  return (
+    <li className="list-item">
+      <button className="plain text-left full row between" onClick={onPick}>
+        <span>
+          <span className="item-name">{item.name}</span>
+          <span className="muted small">
+            {item.brand ? `${item.brand} · ` : ''}
+            {menuItemSummary(item)}
+            {item.region && item.region !== 'SG' ? ` · ${item.region} menu` : ''} <ConfidenceBadge item={item} />
+          </span>
+        </span>
+        <span className="chev" aria-hidden>
+          ›
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** Our restaurant table, searched as the user types (debounced). Failures just hide the section. */
+function useRestaurantSearch(q: string): MenuItem[] {
+  const [found, setFound] = useState<{ term: string; items: MenuItem[] }>({ term: '', items: [] })
+  const term = q.trim()
+  useEffect(() => {
+    if (!RESTAURANT_TARGET || term.length < 2) return
+    const ctrl = new AbortController()
+    const t = setTimeout(() => {
+      searchRestaurantItems(RESTAURANT_TARGET, term, ctrl.signal)
+        .then((items) => setFound({ term, items }))
+        .catch(() => {
+          if (!ctrl.signal.aborted) setFound({ term, items: [] })
+        })
+    }, 250)
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
+    }
+  }, [term])
+  return term.length >= 2 && found.term === term ? found.items : []
+}
+
 function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<FoodProduct[] | null>(null)
@@ -339,7 +388,11 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<FoodProduct | null>(null)
   const [dish, setDish] = useState<SgDish | null>(null)
+  const [menuItem, setMenuItem] = useState<MenuItem | null>(null)
+  const [more, setMore] = useState<MenuItem[] | null>(null)
+  const [moreFailed, setMoreFailed] = useState(false)
   const sg = useMemo(() => searchSgDishes(q, 8), [q])
+  const restaurants = useRestaurantSearch(q)
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -347,17 +400,32 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
     if (!term) return
     setLoading(true)
     setError(null)
+    setMoreFailed(false)
+    // FatSecret runs alongside Open Food Facts; it's optional, so its failure never blocks results.
+    const fatSecret = FATSECRET_TARGET
+      ? searchFatSecret(FATSECRET_TARGET, term).then(
+          (items) => setMore(items),
+          () => {
+            setMore(null)
+            setMoreFailed(true)
+          },
+        )
+      : Promise.resolve()
     try {
       setResults(await searchFoods(term))
       setSearchedFor(term)
     } catch {
       setError("Packaged-food search isn't responding right now. Hawker dishes above still work, or try again in a minute.")
     } finally {
+      await fatSecret
+      setSearchedFor(term)
       setLoading(false)
     }
   }
 
   if (dish) return <HawkerPicker dish={dish} onBack={() => setDish(null)} onAdd={(f) => { onAdd(f); setDish(null) }} />
+  if (menuItem)
+    return <MenuItemPicker item={menuItem} onBack={() => setMenuItem(null)} onAdd={(f) => { onAdd(f); setMenuItem(null) }} />
   if (picked) return <FoodPicker product={picked} onBack={() => setPicked(null)} onAdd={(f) => { onAdd(f); setPicked(null) }} />
 
   return (
@@ -370,7 +438,11 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
           value={q}
           onChange={(e) => {
             setQ(e.target.value)
-            if (results && e.target.value.trim() !== searchedFor) setResults(null)
+            if (e.target.value.trim() !== searchedFor) {
+              setResults(null)
+              setMore(null)
+              setMoreFailed(false)
+            }
           }}
           enterKeyHint="search"
         />
@@ -401,8 +473,21 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
         </section>
       )}
 
+      {restaurants.length > 0 && (
+        <section>
+          <h4 className="section-label">Restaurants</h4>
+          <ul className="list">
+            {restaurants.slice(0, 10).map((m) => (
+              <MenuItemRow key={m.key} item={m} onPick={() => setMenuItem(m)} />
+            ))}
+          </ul>
+        </section>
+      )}
+
       {q.trim() && !results && !loading && !error && (
-        <p className="muted small">Press Search to also look up packaged foods (Open Food Facts).</p>
+        <p className="muted small">
+          Press Search to also look up packaged foods (Open Food Facts){FATSECRET_TARGET ? ' and more restaurant items' : ''}.
+        </p>
       )}
       {error && <p className="hint warn">{error}</p>}
 
@@ -426,6 +511,21 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
           </ul>
         </section>
       )}
+
+      {more && more.length > 0 && (
+        <section>
+          <div className="section-head">
+            <h4 className="section-label">More restaurant &amp; brand items</h4>
+            <FatSecretAttribution />
+          </div>
+          <ul className="list">
+            {more.map((m) => (
+              <MenuItemRow key={m.key} item={m} onPick={() => setMenuItem(m)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {moreFailed && results && <p className="muted small">More restaurant items aren't available right now.</p>}
     </div>
   )
 }

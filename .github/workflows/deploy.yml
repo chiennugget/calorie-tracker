@@ -33,6 +33,9 @@ jobs:
           # Settings → Secrets and variables → Actions → Variables. Unset = local-only app.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Live FatSecret search in Add food. Set the variable to "true" once FatSecret is set up
+          # (docs/restaurant-data.md). Unset = hidden.
+          VITE_FATSECRET_ENABLED: ${{ vars.VITE_FATSECRET_ENABLED }}
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: E2E tests (phone + desktop, axe accessibility)

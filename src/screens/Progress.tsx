@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Segmented, fmt, kcal, signed } from '../components/ui'
-import { formatShort, fromDateKey, lastNDays, today } from '../lib/date'
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Segmented, kcal, signed } from '../components/ui'
+import { addDays, formatShort, fromDateKey, lastNDays, today } from '../lib/date'
 import { daySummary, entriesFor, loggingStreak, sumEntries, trendWeights } from '../lib/nutrition'
-import { adaptiveCalorieGoal, estimateTdee, projectGoalDate } from '../lib/insights'
+import { adaptiveCalorieGoal, estimateTdee, projectGoalDate, weekBudget, weeklyRateAt } from '../lib/insights'
 import { store } from '../lib/useStore'
 import { toast } from '../components/toast'
 import { displayWeight } from '../lib/units'
 import type { AppData } from '../lib/types'
 import { MEAL_SLOTS, SLOT_LABELS } from '../lib/types'
-import { MEAL_EMOJI } from '../components/mealEmoji'
 
 export function Progress({ data }: { data: AppData }) {
   const [range, setRange] = useState<'7' | '30' | '90'>('7')
@@ -33,12 +32,13 @@ export function Progress({ data }: { data: AppData }) {
     over: s.remaining < 0,
   }))
 
-  const macroPie = [
-    { name: 'Protein', value: avgP * 4, cls: 'var(--protein)' },
-    { name: 'Carbs', value: avgC * 4, cls: 'var(--carbs)' },
-    { name: 'Fat', value: avgF * 9, cls: 'var(--fat)' },
+  const goals = data.settings.goals
+  const macros = [
+    { key: 'p', name: 'Protein', g: avgP, goal: goals.protein },
+    { key: 'c', name: 'Carbs', g: avgC, goal: goals.carbs },
+    { key: 'f', name: 'Fat', g: avgF, goal: goals.fat },
   ]
-  const pieTotal = macroPie.reduce((a, m) => a + m.value, 0)
+  const streak = loggingStreak(data, today())
 
   const bySlot = MEAL_SLOTS.map((slot) => {
     const total = logged.reduce((a, s) => a + sumEntries(entriesFor(data, s.date, slot)).calories, 0)
@@ -56,11 +56,52 @@ export function Progress({ data }: { data: AppData }) {
   const projection = useMemo(() => projectGoalDate(data, t), [data, t])
   const profile = data.settings.profile
   const adaptiveGoal = tdeeEst && profile ? adaptiveCalorieGoal(tdeeEst.tdee, profile) : null
+  // The suggestion never goes below a safe floor; when that floor applies, the real rate is slower than the profile's.
+  const rateAtGoal = tdeeEst && adaptiveGoal !== null ? weeklyRateAt(tdeeEst.tdee, adaptiveGoal) : null
+  const floored = profile?.goal === 'lose' && rateAtGoal !== null && rateAtGoal < profile.ratePerWeekKg - 0.05
   const unit = data.settings.weightUnit
+  const week = weekBudget(data, t)
 
   return (
     <div className="screen">
+      {week.eaten > 0 && (
+        <section className="card week-card" aria-label="This week">
+          <div className="row between">
+            <h3>This week</h3>
+            <span className="kcal">{week.remaining < 0 ? `${kcal(-week.remaining)} kcal over` : `${kcal(week.remaining)} kcal left`}</span>
+          </div>
+          <div
+            className="bar"
+            role="progressbar"
+            aria-label="Weekly calories"
+            aria-valuemin={0}
+            aria-valuemax={week.budget}
+            aria-valuenow={Math.round(week.eaten)}
+          >
+            <div style={{ width: `${Math.min(100, (week.eaten / Math.max(1, week.budget)) * 100)}%` }} />
+          </div>
+          <p className="muted small">
+            {kcal(week.eaten)} of {kcal(week.budget)} kcal
+            {/* Only suggest a daily figure when it's a sensible one: "eat 3,600 a day" is not advice. */}
+            {week.daysLeft > 1 && week.remaining > 0 && week.perDayLeft <= goal && (
+              <>
+                {' '}
+                · about <b>{kcal(week.perDayLeft)}</b> a day for the next {week.daysLeft} days keeps you on track
+              </>
+            )}
+            {week.daysLeft > 1 && week.perDayLeft > goal && <> · under budget for the week so far</>}
+            {week.skippedDays > 0 && (
+              <>
+                {' '}
+                · {week.skippedDays} unlogged {week.skippedDays === 1 ? 'day' : 'days'} left out
+              </>
+            )}
+          </p>
+        </section>
+      )}
+
       <Segmented
+        label="Range"
         value={range}
         onChange={setRange}
         options={[
@@ -70,42 +111,47 @@ export function Progress({ data }: { data: AppData }) {
         ]}
       />
 
-      <section className="card">
-        <div className="stats">
-          <div>
-            <b>{logged.length ? kcal(avgCal) : '—'}</b>
-            <span>Avg kcal/day</span>
-          </div>
-          <div>
-            <b>
-              {daysUnder}/{logged.length}
-            </b>
-            <span>Days on target</span>
-          </div>
-          <div>
-            <b>{loggingStreak(data, today())}</b>
-            <span>Day streak</span>
-          </div>
-          <div>
-            <b>{kcal(avgEx)}</b>
-            <span>Avg exercise</span>
-          </div>
+      <section className="card range-card">
+        <div className="row between">
+          <h3>Calories</h3>
+          {logged.length > 0 && (
+            <span className="kcal">
+              {kcal(avgCal)}
+              <span className="unit"> kcal a day</span>
+            </span>
+          )}
         </div>
-        <h3>Calories</h3>
-        <div className="chart">
+        <p className="muted small">
+          {logged.length ? (
+            <>
+              <b>{daysUnder}</b> of {logged.length} logged {logged.length === 1 ? 'day' : 'days'} on target · <b>{streak}</b>{' '}
+              {streak === 1 ? 'day' : 'days'} logged in a row
+              {avgEx > 0 && (
+                <>
+                  {' '}
+                  · <b>{kcal(avgEx)}</b> kcal exercise a day
+                </>
+              )}
+            </>
+          ) : (
+            <>Nothing logged in the last {range} days.</>
+          )}
+        </p>
+        <div className="chart" role="img" aria-label={`Calories eaten each day for the last ${range} days, against your ${kcal(goal)} kcal goal. ${daysUnder} of ${logged.length} logged days on target.`}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chart} margin={{ top: 10, right: 8, bottom: 0, left: -12 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" vertical={false} />
               <XAxis
                 dataKey="date"
-                tickFormatter={(d) => (range === '7' ? fromDateKey(d).toLocaleDateString(undefined, { weekday: 'short' }) : formatShort(d))}
-                tick={{ fontSize: 11, fill: 'var(--muted)' }}
-                minTickGap={16}
+                tickFormatter={(d) => (range === '7' ? fromDateKey(d).toLocaleDateString(undefined, { weekday: 'narrow' }) : formatShort(d))}
+                tick={{ fontSize: 12, fill: 'var(--muted)' }}
+                interval={range === '7' ? 0 : 'preserveStartEnd'}
+                minTickGap={range === '7' ? 0 : 16}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: 'var(--muted)' }}
+                tick={{ fontSize: 12, fill: 'var(--muted)' }}
                 axisLine={false}
                 tickLine={false}
                 domain={[0, yTicks.at(-1)!]}
@@ -120,7 +166,8 @@ export function Progress({ data }: { data: AppData }) {
               <ReferenceLine y={goal} stroke="var(--muted)" strokeDasharray="4 4" label={{ value: 'Goal', position: 'insideTopRight', fontSize: 11, fill: 'var(--muted)' }} />
               <Bar dataKey="calories" radius={[8, 8, 8, 8]} isAnimationActive={false}>
                 {chart.map((c) => (
-                  <Cell key={c.date} fill={c.over ? 'var(--bad)' : 'var(--accent)'} />
+                  // Over-goal days are drawn in ink rather than alarm red: information, not failure.
+                  <Cell key={c.date} fill={c.over ? 'var(--text)' : 'var(--accent)'} />
                 ))}
               </Bar>
             </BarChart>
@@ -130,37 +177,26 @@ export function Progress({ data }: { data: AppData }) {
 
       <section className="card">
         <h3>Average macros</h3>
-        {pieTotal > 0 ? (
-          <div className="row gap macro-pie">
-            <ResponsiveContainer width={130} height={130}>
-              <PieChart>
-                <Pie data={macroPie} dataKey="value" innerRadius={38} outerRadius={60} strokeWidth={0} isAnimationActive={false}>
-                  {macroPie.map((m) => (
-                    <Cell key={m.name} fill={m.cls} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <ul className="legend grow">
-              {[
-                { n: 'Protein', g: avgP, goal: data.settings.goals.protein, i: 0 },
-                { n: 'Carbs', g: avgC, goal: data.settings.goals.carbs, i: 1 },
-                { n: 'Fat', g: avgF, goal: data.settings.goals.fat, i: 2 },
-              ].map((m) => (
-                <li key={m.n}>
-                  <i style={{ background: macroPie[m.i].cls }} />
-                  <span className="grow">{m.n}</span>
-                  <b>{fmt(m.g)} g</b>
-                  <span className="muted small">
-                    {' '}
-                    / {m.goal} · {Math.round((macroPie[m.i].value / pieTotal) * 100)}%
+        <p className="muted small">Average per logged day, against your daily goal</p>
+        {logged.length > 0 ? (
+          <ul className="macro-bars">
+            {macros.map((m) => (
+              <li key={m.key} className={m.key}>
+                <div className="row between">
+                  <span className="item-name">{m.name}</span>
+                  <span className="kcal">
+                    {Math.round(m.g)}
+                    <span className="unit"> of {m.goal} g</span>
                   </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+                </div>
+                <div className="share-bar" aria-hidden>
+                  <div style={{ width: `${m.goal > 0 ? Math.min(100, (m.g / m.goal) * 100) : 0}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p className="muted">Log some food to see your macro split.</p>
+          <p className="muted">Log some food to see your macros.</p>
         )}
       </section>
 
@@ -172,9 +208,7 @@ export function Progress({ data }: { data: AppData }) {
             const share = slotTotal > 0 ? (b.avg / slotTotal) * 100 : 0
             return (
               <li key={b.slot} className={b.slot}>
-                <span className="meal-dot" aria-hidden>
-                  {MEAL_EMOJI[b.slot]}
-                </span>
+                <span className="meal-dot" aria-hidden />
                 <div className="grow">
                   <div className="row between">
                     <span className="item-name">{SLOT_LABELS[b.slot]}</span>
@@ -196,12 +230,16 @@ export function Progress({ data }: { data: AppData }) {
       <section className="card">
         <h3>Weight</h3>
         {(() => {
-          const t = trendWeights(data.weighIns).filter((p) => p.date >= days[0])
-          if (t.length < 2) return <p className="muted">Log weigh-ins on the Weight tab to see changes here.</p>
-          const diff = t.at(-1)!.trend - t[0].trend
+          // Same anchor as the Weight tab's "this week": the last trend point at or before the start of the range.
+          const all = trendWeights(data.weighIns)
+          const start = addDays(t, -Number(range))
+          const base = [...all].reverse().find((p) => p.date <= start) ?? all.find((p) => p.date >= days[0])
+          const last = all.at(-1)
+          if (!base || !last || base === last) return <p className="muted">Log weigh-ins on the Weight tab to see changes here.</p>
+          const diff = last.trend - base.trend
           return (
             <div className="weight-change">
-              <p className={`weight-change-value ${diff <= 0 ? 'down' : 'up'}`}>
+              <p className={`weight-change-value ${diff <= 0 ? 'down' : 'up'}`} aria-label={`${diff <= 0 ? 'Down' : 'Up'} ${displayWeight(Math.abs(diff), unit)} ${unit}`}>
                 {signed(diff, displayWeight(Math.abs(diff), unit))}
                 <span className="unit"> {unit}</span>
               </p>
@@ -214,7 +252,7 @@ export function Progress({ data }: { data: AppData }) {
       <section className="card" aria-labelledby="maint-title">
         <h3 id="maint-title">Your real maintenance</h3>
         {tdeeEst ? (
-          <div className="insight">
+          <div className="stack-tight">
             <p>
               Over the last 4 weeks you averaged <b>{kcal(tdeeEst.avgIntake)} kcal</b> a day and your trend weight moved{' '}
               <b>
@@ -225,10 +263,17 @@ export function Progress({ data }: { data: AppData }) {
             </p>
             {adaptiveGoal !== null && profile && profile.goal !== 'maintain' && Math.abs(adaptiveGoal - goal) >= 50 && (
               <>
-                <p className="small">
-                  To {profile.goal} {displayWeight(profile.ratePerWeekKg, unit)} {unit}/week, aim for <b>{kcal(adaptiveGoal)} kcal</b> instead of{' '}
-                  {kcal(goal)}.
-                </p>
+                {floored && rateAtGoal !== null ? (
+                  <p className="small">
+                    Aim for <b>{kcal(adaptiveGoal)} kcal</b> instead of {kcal(goal)}. That's the lowest we suggest, so you'd lose about{' '}
+                    {displayWeight(rateAtGoal, unit)} {unit} a week rather than {displayWeight(profile.ratePerWeekKg, unit)} {unit}.
+                  </p>
+                ) : (
+                  <p className="small">
+                    To {profile.goal} {displayWeight(profile.ratePerWeekKg, unit)} {unit}/week, aim for <b>{kcal(adaptiveGoal)} kcal</b> instead of{' '}
+                    {kcal(goal)}.
+                  </p>
+                )}
                 <button
                   className="btn primary"
                   onClick={() => {
@@ -250,7 +295,7 @@ export function Progress({ data }: { data: AppData }) {
         )}
         {projection && (
           <p className="small">
-            🎯 At your current pace ({displayWeight(Math.abs(projection.kgPerWeek), unit)} {unit}/week) you'll reach your goal weight around{' '}
+            At your current pace ({displayWeight(Math.abs(projection.kgPerWeek), unit)} {unit}/week) you'll reach your goal weight around{' '}
             <b>{fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</b> (
             {Math.round(projection.weeks)} weeks).
           </p>

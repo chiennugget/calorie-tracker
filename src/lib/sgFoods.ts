@@ -31,6 +31,10 @@ export interface SgAddOn {
   id: string
   name: string
   n: Nutrients
+  /** At most this many (1 = a yes/no modifier such as "No chicken skin"). Unlimited when absent. */
+  max?: number
+  /** Add-ons that can't be on at the same time as this one (e.g. extra rice vs less rice). */
+  excludes?: string[]
 }
 
 export interface SgDish {
@@ -53,11 +57,11 @@ export const SG_ADDONS: Record<string, SgAddOn> = {
   egg_boiled: { id: 'egg_boiled', name: 'Hard-boiled egg', n: N(70, 6, 0.5, 5) },
   egg_braised: { id: 'egg_braised', name: 'Braised egg', n: N(80, 6, 2, 5) },
   egg_onsen: { id: 'egg_onsen', name: 'Onsen / soft egg', n: N(70, 6, 0.5, 5) },
-  extra_rice: { id: 'extra_rice', name: 'Extra rice (½ bowl)', n: N(130, 2.5, 29, 0.3) },
-  less_rice: { id: 'less_rice', name: 'Less rice (−½ bowl)', n: N(-130, -2.5, -29, -0.3) },
+  extra_rice: { id: 'extra_rice', name: 'Extra rice (½ bowl)', n: N(130, 2.5, 29, 0.3), excludes: ['less_rice'] },
+  less_rice: { id: 'less_rice', name: 'Less rice (−½ bowl)', n: N(-130, -2.5, -29, -0.3), max: 1, excludes: ['extra_rice'] },
   extra_noodles: { id: 'extra_noodles', name: 'Extra noodles', n: N(150, 5, 30, 1.5) },
   extra_meat: { id: 'extra_meat', name: 'Extra meat', n: N(130, 15, 1, 7) },
-  skin_off: { id: 'skin_off', name: 'No chicken skin', n: N(-90, -2, 0, -9) },
+  skin_off: { id: 'skin_off', name: 'No chicken skin', n: N(-90, -2, 0, -9), max: 1 },
   chicken_wing: { id: 'chicken_wing', name: 'Fried chicken wing', n: N(200, 14, 6, 13) },
   chicken_drumstick: { id: 'chicken_drumstick', name: 'Fried chicken drumstick', n: N(280, 22, 8, 18) },
   otah: { id: 'otah', name: 'Otah (1 pc)', n: N(70, 6, 3, 4) },
@@ -77,7 +81,7 @@ export const SG_ADDONS: Record<string, SgAddOn> = {
   sugar_dip: { id: 'sugar_dip', name: 'Sugar (1 tbsp)', n: N(50, 0, 12.5, 0) },
   peanut_sauce: { id: 'peanut_sauce', name: 'Extra peanut sauce', n: N(120, 4, 8, 8) },
   ketupat: { id: 'ketupat', name: 'Ketupat (rice cake)', n: N(120, 2, 27, 0.3) },
-  milk_fish_soup: { id: 'milk_fish_soup', name: 'Add evaporated milk', n: N(80, 4, 6, 4.5) },
+  milk_fish_soup: { id: 'milk_fish_soup', name: 'Add evaporated milk', n: N(80, 4, 6, 4.5), max: 1 },
   pearls: { id: 'pearls', name: 'Pearls / boba', n: N(110, 0, 27, 0) },
   ice_cream: { id: 'ice_cream', name: 'Scoop of ice cream', n: N(140, 2.5, 16, 7) },
   gula_melaka: { id: 'gula_melaka', name: 'Extra gula melaka', n: N(60, 0, 15, 0) },
@@ -233,10 +237,11 @@ export function computeDish(dish: SgDish, o: DishOptions): Nutrients {
   for (const [id, count] of Object.entries(o.addOns)) {
     const a = SG_ADDONS[id]
     if (!a || !count) continue
-    calories += a.n.calories * count
-    protein += a.n.protein * count
-    carbs += a.n.carbs * count
-    fat += a.n.fat * count
+    const n = Math.min(count, a.max ?? Infinity)
+    calories += a.n.calories * n
+    protein += a.n.protein * n
+    carbs += a.n.carbs * n
+    fat += a.n.fat * n
   }
   return {
     calories: Math.max(0, Math.round(calories)),
@@ -247,13 +252,31 @@ export function computeDish(dish: SgDish, o: DishOptions): Nutrients {
 }
 
 /** Human-readable name including non-default options, e.g. "Char kway teow (large, extra oily, + cockles)". */
+/**
+ * Change an add-on's count, keeping the order possible: yes/no modifiers stop at 1, and turning one on
+ * turns off anything it excludes (you can't have extra rice and less rice on one plate).
+ */
+export function setAddOnCount(o: DishOptions, id: string, count: number): DishOptions {
+  const a = SG_ADDONS[id]
+  const next = Math.max(0, Math.min(a?.max ?? Infinity, Math.round(count)))
+  const addOns = { ...o.addOns }
+  if (next) {
+    addOns[id] = next
+    for (const x of a?.excludes ?? []) delete addOns[x]
+  } else delete addOns[id]
+  return { ...o, addOns }
+}
+
 export function describeDish(dish: SgDish, o: DishOptions): string {
   const bits: string[] = []
   if (o.portion !== 'regular') bits.push(PORTION_LABELS[o.portion].toLowerCase())
   if (o.oil !== 'normal' && dish.oilG > 0) bits.push(OIL_LABELS[o.oil].toLowerCase())
   for (const [id, count] of Object.entries(o.addOns)) {
     const a = SG_ADDONS[id]
-    if (a && count) bits.push(`${count > 1 ? `${count}× ` : '+ '}${a.name.replace(/\s*\(.*\)$/, '').toLowerCase()}`)
+    if (!a || !count) continue
+    const label = a.name.replace(/\s*\(.*\)$/, '').toLowerCase()
+    // Yes/no modifiers read as the order you'd give the stall ("less rice"); extras keep their count.
+    bits.push(a.max === 1 ? label : `${count > 1 ? `${count}× ` : '+ '}${label}`)
   }
   return bits.length ? `${dish.name} (${bits.join(', ')})` : dish.name
 }

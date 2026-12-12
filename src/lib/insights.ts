@@ -126,6 +126,11 @@ export function adaptiveCalorieGoal(tdee: number, profile: Pick<Profile, 'goal' 
   return Math.max(floor, Math.round(raw / 10) * 10)
 }
 
+/** Weekly weight change (kg, always positive) that eating `calories` a day gives, at a measured maintenance. */
+export function weeklyRateAt(tdee: number, calories: number): number {
+  return (Math.abs(tdee - calories) * 7) / KCAL_PER_KG
+}
+
 export interface GoalProjection {
   /** Projected date the trend weight reaches the goal. */
   date: DateKey

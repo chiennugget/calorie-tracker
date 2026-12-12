@@ -59,21 +59,21 @@ test('progress shows the adaptive maintenance estimate', async ({ page }) => {
   await expect(page.getByText(/puts your maintenance at about/)).toBeVisible()
 })
 
-test('macro legend labels never overlap their values, even at 320px wide', async ({ page }) => {
+test('macro bar labels never overlap their values, even at 320px wide', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await seed(page, data)
   await page.goto('./')
   await page.locator('nav.tabbar').getByRole('button', { name: 'Progress' }).click()
-  const rows = page.locator('.legend li')
+  const rows = page.locator('.macro-bars li')
   await expect(rows).toHaveCount(3)
   // Measure the rendered text, not the element box: a shrunken flex box can
   // end in time while its text still spills over the grams.
   const gaps = await rows.evaluateAll((lis) =>
     lis.map((li) => {
       const range = document.createRange()
-      range.selectNodeContents(li.querySelector('.grow')!)
+      range.selectNodeContents(li.querySelector('.item-name')!)
       const text = range.getBoundingClientRect()
-      const value = li.querySelector('b')!.getBoundingClientRect()
+      const value = li.querySelector('.kcal')!.getBoundingClientRect()
       return value.left - text.right
     }),
   )

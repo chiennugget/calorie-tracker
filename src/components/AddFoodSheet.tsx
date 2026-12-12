@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconBolt, IconBookmark, IconCheck, IconClock, IconPlus, IconScan, IconSearch } from './Icons'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { IconCheck, IconPlus, IconScan, IconSearch } from './Icons'
 import { lookupBarcode, searchFoods, type FoodProduct } from '../lib/foodApi'
-import { formatDayLabel } from '../lib/date'
+import { dayPhrase, formatDayLabel } from '../lib/date'
 import { store } from '../lib/useStore'
-import type { AppData, DateKey, FoodEntry, MealSlot, Nutrients, SavedMeal } from '../lib/types'
+import type { AppData, DateKey, EntryOrigin, FoodEntry, MealSlot, Nutrients, SavedMeal } from '../lib/types'
+import { daySummary } from '../lib/nutrition'
 import { foodKey, recentFoods, recentMeals, usualFoods } from '../lib/insights'
 import { MEAL_SLOTS, SLOT_LABELS } from '../lib/types'
 import { BarcodeScanner } from './BarcodeScanner'
 import { FoodPicker, type PickedFood } from './FoodPicker'
 import { MealForm } from './MealForm'
 import { toast } from './toast'
-import { MacroLine, NumberField, Sheet, fmt, kcal, toNum } from './ui'
+import { BackLink, MacroLine, NumberField, Sheet, fmt, kcal, toNum } from './ui'
 import { HawkerPicker } from './HawkerPicker'
 import { POPULAR_SG_DISHES, searchSgDishes, type SgDish } from '../lib/sgFoods'
 import { menuItemSummary, searchFatSecret, searchRestaurantItems, type MenuItem } from '../lib/restaurantApi'
@@ -21,14 +22,12 @@ import { ConfidenceBadge, FatSecretAttribution, MenuItemPicker } from './MenuIte
 const RESTAURANT_TARGET = cloudConfigured ? { url: SUPABASE_URL, key: SUPABASE_ANON_KEY } : null
 const FATSECRET_TARGET = fatSecretEnabled ? RESTAURANT_TARGET : null
 
-export type Tab = 'quick' | 'meals' | 'recent' | 'search' | 'scan'
+export type Tab = 'search' | 'meals' | 'quick' | 'scan'
 
-const SOURCE_TABS: { value: Tab; label: string; Icon: typeof IconBolt }[] = [
-  { value: 'quick', label: 'Quick', Icon: IconBolt },
-  { value: 'meals', label: 'Saved', Icon: IconBookmark },
-  { value: 'recent', label: 'Recent', Icon: IconClock },
-  { value: 'search', label: 'Search', Icon: IconSearch },
-  { value: 'scan', label: 'Scan', Icon: IconScan },
+const SOURCE_TABS: { value: Exclude<Tab, 'scan'>; label: string }[] = [
+  { value: 'search', label: 'Search' },
+  { value: 'meals', label: 'Saved' },
+  { value: 'quick', label: 'Quick' },
 ]
 
 export function AddFoodSheet({
@@ -47,14 +46,25 @@ export function AddFoodSheet({
   data: AppData
 }) {
   const [slot, setSlot] = useState<MealSlot>(initialSlot)
-  const [tab, setTab] = useState<Tab>(data.entries.length ? 'recent' : 'search')
+  const [tab, setTab] = useState<Exclude<Tab, 'scan'>>('search')
+  const [scanning, setScanning] = useState(false)
 
-  useEffect(() => {
-    if (open) setSlot(initialSlot)
-  }, [open, initialSlot])
-  useEffect(() => {
-    if (open && initialTab) setTab(initialTab)
-  }, [open, initialTab])
+  // Reset as the sheet opens (during render, not in an effect): always on search with your usual foods,
+  // never straight into the camera unless asked.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setSlot(initialSlot)
+      setTab(initialTab && initialTab !== 'scan' ? initialTab : 'search')
+      setScanning(initialTab === 'scan')
+    }
+  }
+
+  const left = (added: number) => {
+    const r = daySummary(data, date).remaining - added
+    return r >= 0 ? `${kcal(r)} kcal left` : `${kcal(-r)} kcal over`
+  }
 
   const add = (f: {
     name: string
@@ -64,6 +74,7 @@ export function AddFoodSheet({
     source: 'quick' | 'saved' | 'food'
     savedMealId?: string
     barcode?: string
+    origin?: EntryOrigin
     saveToMeals?: boolean
   }) => {
     let savedMealId = f.savedMealId
@@ -83,38 +94,71 @@ export function AddFoodSheet({
       source: f.source,
       savedMealId,
       barcode: f.barcode,
+      origin: f.origin,
     })
-    toast(`Added ${f.name} to ${SLOT_LABELS[slot]}`, { label: 'Undo', run: () => store.deleteEntry(entry.id) })
+    toast(`Added ${f.name} to ${SLOT_LABELS[slot]} · ${left(f.nutrients.calories * f.servings)}`, {
+      label: 'Undo',
+      run: () => store.deleteEntry(entry.id),
+    })
+  }
+
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = SOURCE_TABS[(i + step + SOURCE_TABS.length) % SOURCE_TABS.length].value
+    setTab(next)
+    document.getElementById(`add-tab-${next}`)?.focus()
   }
 
   return (
     <Sheet tall open={open} onClose={onClose} title={`Add to ${formatDayLabel(date)}`}>
-      <div className="slot-pick" role="group" aria-label="Meal">
-        {MEAL_SLOTS.map((s) => (
-          <button key={s} className={`chip ${s === slot ? 'active' : ''}`} aria-pressed={s === slot} onClick={() => setSlot(s)}>
-            {SLOT_LABELS[s]}
-          </button>
-        ))}
+      <div className="add-head">
+        <label className={`slot-token ${slot}`}>
+          <span className="sr-only">Meal</span>
+          <select value={slot} onChange={(e) => setSlot(e.target.value as MealSlot)}>
+            {MEAL_SLOTS.map((s) => (
+              <option key={s} value={s}>
+                {SLOT_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="source-tabs" role="tablist" aria-label="Add from">
+          {SOURCE_TABS.map(({ value, label }, i) => (
+            <button
+              key={value}
+              id={`add-tab-${value}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              aria-controls={`add-panel-${value}`}
+              tabIndex={tab === value ? 0 : -1}
+              onClick={() => setTab(value)}
+              onKeyDown={(e) => onTabKey(e, i)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="source-tabs" role="tablist" aria-label="Add from">
-        {SOURCE_TABS.map(({ value, label, Icon }) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            className={tab === value ? 'active' : ''}
-            onClick={() => setTab(value)}
-          >
-            <span className="source-icon">
-              <Icon size={20} strokeWidth={tab === value ? 2.4 : 2} />
-            </span>
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* Every panel stays mounted, so a half-built hawker order survives a look at Saved or Quick. */}
       <div className="tab-body">
-        {tab === 'quick' && (
+        <div role="tabpanel" id="add-panel-search" aria-labelledby="add-tab-search" hidden={tab !== 'search'}>
+          <SearchTab
+            data={data}
+            date={date}
+            slot={slot}
+            scanning={scanning}
+            setScanning={setScanning}
+            onAddAny={add}
+            onAdd={(f) => add({ ...f, source: 'food' })}
+          />
+        </div>
+        <div role="tabpanel" id="add-panel-meals" aria-labelledby="add-tab-meals" hidden={tab !== 'meals'}>
+          <SavedMealsTab meals={data.savedMeals} onAdd={add} onGoQuick={() => setTab('quick')} />
+        </div>
+        <div role="tabpanel" id="add-panel-quick" aria-labelledby="add-tab-quick" hidden={tab !== 'quick'}>
           <MealForm
             key={`${date}-${slot}`}
             submitLabel="Add to diary"
@@ -124,13 +168,7 @@ export function AddFoodSheet({
               onClose()
             }}
           />
-        )}
-        {tab === 'meals' && <SavedMealsTab meals={data.savedMeals} onAdd={add} onGoQuick={() => setTab('quick')} />}
-        {tab === 'recent' && <RecentTab data={data} date={date} slot={slot} onAdd={add} />}
-        {tab === 'search' && <SearchTab onAdd={(f) => add({ ...f, source: 'food' })} />}
-        {tab === 'scan' && (
-          <BarcodeTab onAdd={(f) => add({ ...f, source: 'food' })} />
-        )}
+        </div>
       </div>
     </Sheet>
   )
@@ -144,6 +182,7 @@ type AddFn = (f: {
   source: 'quick' | 'saved' | 'food'
   savedMealId?: string
   barcode?: string
+  origin?: EntryOrigin
 }) => void
 
 /** Round "+" that flips to a green tick for a moment, so repeated adds from one list feel confirmed. */
@@ -260,12 +299,14 @@ function SavedMealsTab({ meals, onAdd, onGoQuick }: { meals: SavedMeal[]; onAdd:
   )
 }
 
-function RecentTab({ data, date, slot, onAdd }: { data: AppData; date: DateKey; slot: MealSlot; onAdd: AddFn }) {
+/** Your usual foods for this meal, whole meals to log again, and recent foods: the search box's starting point. */
+function RecentSection({ data, date, slot, onAdd }: { data: AppData; date: DateKey; slot: MealSlot; onAdd: AddFn }) {
   const usual = useMemo(() => usualFoods(data, slot), [data, slot])
   const usualKeys = new Set(usual.map((u) => u.entry.id))
   const recent = useMemo(() => recentFoods(data, slot), [data, slot])
-  const meals = useMemo(() => recentMeals(data, date), [data, date])
-  if (!recent.length) return <p className="empty muted">Foods you log will show up here.</p>
+  // Whole meals from the same slot only: a breakfast is rarely tonight's dinner.
+  const meals = useMemo(() => recentMeals(data, date).filter((m) => m.slot === slot), [data, date, slot])
+  if (!recent.length) return null
 
   const row = (e: FoodEntry, sub?: string) => (
     <ServingRow
@@ -284,6 +325,7 @@ function RecentTab({ data, date, slot, onAdd }: { data: AppData; date: DateKey; 
           source: e.source,
           savedMealId: e.savedMealId,
           barcode: e.barcode,
+          origin: e.origin,
         })
       }
     />
@@ -293,13 +335,13 @@ function RecentTab({ data, date, slot, onAdd }: { data: AppData; date: DateKey; 
     <div className="stack">
       {usual.length > 0 && (
         <section>
-          <h4 className="section-label">Your usual {SLOT_LABELS[slot].toLowerCase()}</h4>
+          <h3 className="section-label">Your usual {SLOT_LABELS[slot].toLowerCase()}</h3>
           <ul className="list">{usual.map((u) => row(u.entry, `${u.slotCount}× at ${SLOT_LABELS[slot].toLowerCase()}`))}</ul>
         </section>
       )}
       {meals.length > 0 && (
         <section>
-          <h4 className="section-label">Log a whole meal again</h4>
+          <h3 className="section-label">Log a whole meal again</h3>
           <ul className="list">
             {meals.map((m) => (
               <li key={`${m.date}-${m.slot}`} className="list-item">
@@ -307,7 +349,7 @@ function RecentTab({ data, date, slot, onAdd }: { data: AppData; date: DateKey; 
                   <div className="grow">
                     <div className="item-name">{m.entries.map((e) => e.name).join(' + ')}</div>
                     <div className="muted small">
-                      {kcal(m.calories)} kcal · {SLOT_LABELS[m.slot]}, {formatDayLabel(m.date).toLowerCase()}
+                      {kcal(m.calories)} kcal · {SLOT_LABELS[m.slot]}, {dayPhrase(m.date)}
                     </div>
                   </div>
                   <AddButton
@@ -327,8 +369,8 @@ function RecentTab({ data, date, slot, onAdd }: { data: AppData; date: DateKey; 
         </section>
       )}
       <section>
-        <h4 className="section-label">Recent</h4>
-        <ul className="list">{recent.filter((r) => !usualKeys.has(r.entry.id)).map((r) => row(r.entry))}</ul>
+        <h3 className="section-label">Recent</h3>
+        <ul className="list">{recent.filter((r) => !usualKeys.has(r.entry.id)).slice(0, 8).map((r) => row(r.entry))}</ul>
       </section>
     </div>
   )
@@ -394,7 +436,23 @@ function useRestaurantSearch(q: string): MenuItem[] {
   return term.length >= 2 && found.term === term ? found.items : []
 }
 
-function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
+function SearchTab({
+  data,
+  date,
+  slot,
+  scanning,
+  setScanning,
+  onAdd,
+  onAddAny,
+}: {
+  data: AppData
+  date: DateKey
+  slot: MealSlot
+  scanning: boolean
+  setScanning: (on: boolean) => void
+  onAdd: (f: PickedFood) => void
+  onAddAny: AddFn
+}) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<FoodProduct[] | null>(null)
   const [searchedFor, setSearchedFor] = useState('')
@@ -452,6 +510,13 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
     return () => clearTimeout(t)
   }, [term, run])
 
+  if (scanning)
+    return (
+      <div className="stack">
+        <BackLink label="Back to search" onClick={() => setScanning(false)} />
+        <BarcodeTab onAdd={(f) => { onAdd(f); setScanning(false) }} />
+      </div>
+    )
   if (dish) return <HawkerPicker dish={dish} onBack={() => setDish(null)} onAdd={(f) => { onAdd(f); setDish(null) }} />
   if (menuItem)
     return <MenuItemPicker item={menuItem} onBack={() => setMenuItem(null)} onAdd={(f) => { onAdd(f); setMenuItem(null) }} />
@@ -466,29 +531,39 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
           run(term, !!error || requested.current !== term)
         }}
       >
-        <input
-          type="search"
-          aria-label="Search foods"
-          placeholder="e.g. chicken rice, milo, oat milk"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value)
-            latest.current = e.target.value.trim()
-            if (e.target.value.trim() !== searchedFor) {
-              setLoading(false)
-              setError(null)
-              setResults(null)
-              setMore(null)
-              setMoreFailed(false)
-            }
-          }}
-          enterKeyHint="search"
-        />
+        <div className="search-field">
+          <span className="search-icon" aria-hidden>
+            <IconSearch size={18} />
+          </span>
+          <input
+            type="search"
+            aria-label="Search foods"
+            placeholder="e.g. chicken rice, milo, oat milk"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              latest.current = e.target.value.trim()
+              if (e.target.value.trim() !== searchedFor) {
+                setLoading(false)
+                setError(null)
+                setResults(null)
+                setMore(null)
+                setMoreFailed(false)
+              }
+            }}
+            enterKeyHint="search"
+          />
+          <button type="button" className="scan-btn" aria-label="Scan a barcode" onClick={() => setScanning(true)}>
+            <IconScan size={22} />
+          </button>
+        </div>
       </form>
+
+      {!q.trim() && <RecentSection data={data} date={date} slot={slot} onAdd={onAddAny} />}
 
       {!q.trim() && (
         <section>
-          <h4 className="section-label">Popular hawker dishes</h4>
+          <h3 className="section-label">Popular hawker dishes</h3>
           <ul className="list">
             {POPULAR_SG_DISHES.map((d) => (
               <SgDishRow key={d.id} dish={d} onPick={() => setDish(d)} />
@@ -499,7 +574,7 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
 
       {sg.length > 0 && (
         <section>
-          <h4 className="section-label">🇸🇬 Hawker & kopitiam</h4>
+          <h3 className="section-label">Hawker &amp; kopitiam</h3>
           <ul className="list">
             {sg.map((d) => (
               <SgDishRow key={d.id} dish={d} onPick={() => setDish(d)} />
@@ -510,7 +585,7 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
 
       {restaurants.length > 0 && (
         <section>
-          <h4 className="section-label">Restaurants</h4>
+          <h3 className="section-label">Restaurants</h3>
           <ul className="list">
             {restaurants.slice(0, 10).map((m) => (
               <MenuItemRow key={m.key} item={m} onPick={() => setMenuItem(m)} />
@@ -528,7 +603,7 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
 
       {results && (
         <section>
-          <h4 className="section-label">Packaged foods</h4>
+          <h3 className="section-label">Packaged foods</h3>
           {!results.length && <p className="muted small">No packaged foods found. Try another term, or use Quick add.</p>}
           <ul className="list">
             {results.map((p) => (
@@ -550,7 +625,7 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
       {more && more.length > 0 && (
         <section>
           <div className="section-head">
-            <h4 className="section-label">More restaurant &amp; brand items</h4>
+            <h3 className="section-label">More restaurant &amp; brand items</h3>
             <FatSecretAttribution />
           </div>
           <ul className="list">
@@ -561,7 +636,35 @@ function SearchTab({ onAdd }: { onAdd: (f: PickedFood) => void }) {
         </section>
       )}
       {moreFailed && results && <p className="muted small">More restaurant items aren't available right now.</p>}
+      {(restaurants.length > 0 || sg.length > 0) && <StampHelp />}
     </div>
+  )
+}
+
+/** What the source stamps mean, one tap away wherever they appear in results. */
+function StampHelp() {
+  return (
+    <details className="stamp-help">
+      <summary>What do Official, Calculated and Estimated mean?</summary>
+      <dl>
+        <dt>
+          <span className="stamp official">Official</span>
+        </dt>
+        <dd>Published by the restaurant for this item.</dd>
+        <dt>
+          <span className="stamp calculated">Calculated</span>
+        </dt>
+        <dd>Worked out from the restaurant's own figures, for example per-100 ml values times the cup size.</dd>
+        <dt>
+          <span className="stamp estimated">Estimated</span>
+        </dt>
+        <dd>A typical value. Hawker plates vary between stalls, so treat it as a good guess.</dd>
+        <dt>
+          <span className="stamp packaged">Label</span>
+        </dt>
+        <dd>From the packet's nutrition label, via Open Food Facts.</dd>
+      </dl>
+    </details>
   )
 }
 

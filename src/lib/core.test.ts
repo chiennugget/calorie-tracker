@@ -77,6 +77,11 @@ describe('nutrition', () => {
     expect(t[0].trend).toBe(80)
     expect(t[1].trend).toBeCloseTo(80.2)
   })
+  it('gives a gap between weigh-ins the smoothing of the days it spans', () => {
+    const t = trendWeights([{ date: '2026-11-01', weightKg: 80 }, { date: '2026-11-08', weightKg: 78 }])
+    // 7 days at 0.1 a day: 1 - 0.9^7 ≈ 0.522 of the way to the new reading.
+    expect(t[1].trend).toBeCloseTo(80 - 2 * (1 - 0.9 ** 7))
+  })
 })
 
 describe('open food facts parsing', () => {

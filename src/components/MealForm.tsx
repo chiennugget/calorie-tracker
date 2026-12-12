@@ -68,7 +68,7 @@ export function MealForm({
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Mum's lasagne"
+          placeholder="e.g. Mee goreng from home"
           autoFocus={!initial?.name}
           enterKeyHint="next"
         />

@@ -9,19 +9,28 @@ import { downloadFile, shareBackup, storagePersisted } from '../lib/backup'
 import { describeBackup } from '../lib/cloudBackup'
 import { cloudSummary, useCloud, type CloudState } from '../cloud/cloud'
 import { CloudBackupCard } from './CloudBackup'
+import { IconCalculator, IconCloud, IconDownload, IconRuler, IconStar, IconTarget } from '../components/Icons'
 import { displayWeight, inputWeightToKg } from '../lib/units'
 import { store } from '../lib/useStore'
 import type { ActivityLevel, AppData, Goals, Profile, SavedMeal, Sex, WeightGoal } from '../lib/types'
 
 export type SettingsPage = 'goals' | 'calculator' | 'meals' | 'units' | 'cloud' | 'data'
 
-const PAGES: { id: SettingsPage; icon: string; title: string; sub: (d: AppData, c: CloudState) => string }[] = [
-  { id: 'goals', icon: '🎯', title: 'Daily goals', sub: (d) => `${d.settings.goals.calories.toLocaleString()} kcal · P ${d.settings.goals.protein} · C ${d.settings.goals.carbs} · F ${d.settings.goals.fat}` },
-  { id: 'calculator', icon: '🧮', title: 'Goal calculator', sub: () => 'Work out your calories and macros' },
-  { id: 'meals', icon: '⭐', title: 'My meals', sub: (d) => `${d.savedMeals.length} saved` },
-  { id: 'units', icon: '📏', title: 'Units', sub: (d) => (d.settings.weightUnit === 'lb' ? 'Imperial (lb, fl oz)' : 'Metric (kg, ml)') },
-  { id: 'cloud', icon: '☁️', title: 'Cloud backup', sub: (_d, c) => cloudSummary(c) },
-  { id: 'data', icon: '💾', title: 'Backup & export', sub: (d) => `${d.entries.length} diary ${d.entries.length === 1 ? 'entry' : 'entries'}` },
+const PAGES: { id: SettingsPage; Icon: typeof IconTarget; title: string; sub: (d: AppData, c: CloudState) => string }[] = [
+  { id: 'goals', Icon: IconTarget, title: 'Daily goals', sub: (d) => `${d.settings.goals.calories.toLocaleString()} kcal · P ${d.settings.goals.protein} · C ${d.settings.goals.carbs} · F ${d.settings.goals.fat}` },
+  { id: 'calculator', Icon: IconCalculator, title: 'Goal calculator', sub: () => 'Work out your calories and macros' },
+  { id: 'meals', Icon: IconStar, title: 'My meals', sub: (d) => `${d.savedMeals.length} saved` },
+  { id: 'units', Icon: IconRuler, title: 'Units', sub: (d) => (d.settings.weightUnit === 'lb' ? 'Imperial (lb, fl oz)' : 'Metric (kg, ml)') },
+  { id: 'cloud', Icon: IconCloud, title: 'Cloud backup', sub: (_d, c) => cloudSummary(c) },
+  {
+    id: 'data',
+    Icon: IconDownload,
+    title: 'Backup & export',
+    sub: (d) =>
+      `Kept on this phone · ${d.entries.length} diary ${d.entries.length === 1 ? 'entry' : 'entries'}${
+        d.meta.lastBackupAt ? ` · last backup ${new Date(d.meta.lastBackupAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''
+      }`,
+  },
 ]
 
 export function Settings({ data, page, onOpen }: { data: AppData; page: SettingsPage | null; onOpen: (p: SettingsPage) => void }) {
@@ -44,11 +53,11 @@ export function Settings({ data, page, onOpen }: { data: AppData; page: Settings
   return (
     <div className="screen">
       <ul className="card menu">
-        {PAGES.filter((p) => p.id !== 'cloud' || cloud.configured).map((p, i) => (
-          <li key={p.id} style={{ animationDelay: `${i * 30}ms` }}>
+        {PAGES.filter((p) => p.id !== 'cloud' || cloud.configured).map((p) => (
+          <li key={p.id}>
             <button onClick={() => onOpen(p.id)}>
               <span className="menu-icon" aria-hidden>
-                {p.icon}
+                <p.Icon size={20} />
               </span>
               <span className="grow">
                 <span className="item-name">{p.title}</span>
@@ -151,6 +160,7 @@ function CalculatorCard({ data }: { data: AppData }) {
         <div className="field">
           <span>Sex</span>
           <Segmented
+            label="Sex"
             value={sex}
             onChange={setSex}
             options={[
@@ -190,6 +200,7 @@ function CalculatorCard({ data }: { data: AppData }) {
         <div className="field">
           <span>Goal</span>
           <Segmented
+            label="Goal"
             value={goal}
             onChange={setGoal}
             options={[
@@ -298,6 +309,7 @@ function UnitsCard({ data }: { data: AppData }) {
   return (
     <section className="card">
       <Segmented
+        label="Units"
         value={system}
         onChange={(v) =>
           store.updateSettings(v === 'imperial' ? { weightUnit: 'lb', waterUnit: 'oz' } : { weightUnit: 'kg', waterUnit: 'ml' })

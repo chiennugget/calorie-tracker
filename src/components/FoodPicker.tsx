@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FoodProduct } from '../lib/foodApi'
 import { scaleNutrients } from '../lib/nutrition'
-import type { Nutrients } from '../lib/types'
+import type { EntryOrigin, Nutrients } from '../lib/types'
 import { BackLink, MacroLine, NumberField, Segmented, kcal, toNum } from './ui'
 
 export interface PickedFood {
@@ -10,6 +10,8 @@ export interface PickedFood {
   servings: number
   servingLabel?: string
   barcode?: string
+  /** Where the numbers came from; shown as a stamp in the diary. */
+  origin?: EntryOrigin
   saveToMeals: boolean
 }
 
@@ -43,6 +45,7 @@ export function FoodPicker({
       </div>
       {product.perServing && (
         <Segmented
+          label="Measure by"
           value={mode}
           onChange={(m) => {
             setMode(m)
@@ -88,6 +91,7 @@ export function FoodPicker({
                   servings: a,
                   servingLabel: product.servingSize ?? '1 serving',
                   barcode: product.code,
+                  origin: 'packaged',
                   saveToMeals: save,
                 }
               : {
@@ -96,6 +100,7 @@ export function FoodPicker({
                   servings: 1,
                   servingLabel: `${a} g`,
                   barcode: product.code,
+                  origin: 'packaged',
                   saveToMeals: save,
                 },
           )

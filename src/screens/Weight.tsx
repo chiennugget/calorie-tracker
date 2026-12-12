@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { toast } from '../components/toast'
 import { NumberField, Segmented, signed, toNum } from '../components/ui'
-import { IconX } from '../components/Icons'
-import { addDays, formatDayLabel, formatShort, fromDateKey, today } from '../lib/date'
+import { addDays, dayPhrase, formatDayLabel, formatShort, fromDateKey, today } from '../lib/date'
 import { trendWeights } from '../lib/nutrition'
 import { projectGoalDate } from '../lib/insights'
 import { displayWeight, inputWeightToKg } from '../lib/units'
 import { store } from '../lib/useStore'
-import type { AppData } from '../lib/types'
+import type { AppData, WeighIn } from '../lib/types'
 
 type Range = '30' | '90' | '365' | 'all'
+
+/** History rows shown before "Show all". */
+const HISTORY_ROWS = 8
 
 export function Weight({ data }: { data: AppData }) {
   const unit = data.settings.weightUnit
@@ -20,6 +22,12 @@ export function Weight({ data }: { data: AppData }) {
   const [note, setNote] = useState('')
   const [range, setRange] = useState<Range>('90')
   const [more, setMore] = useState(false)
+  const [allHistory, setAllHistory] = useState(false)
+  // True after a history row is tapped: the form then edits that day and offers Delete.
+  const [editing, setEditing] = useState(false)
+  const formRef = useRef<HTMLElement>(null)
+  // Every weight reads to one decimal, so 78.0 lines up with 78.1.
+  const w1 = (kg: number) => displayWeight(kg, unit).toFixed(1)
 
   const series = useMemo(() => trendWeights(data.weighIns), [data.weighIns])
   const visible = useMemo(() => {
@@ -32,6 +40,22 @@ export function Weight({ data }: { data: AppData }) {
     weight: displayWeight(p.weight, unit),
     trend: displayWeight(p.trend, unit),
   }))
+  // Even, whole-number y ticks (1, 2 or 5 apart) that hold every point and the goal line.
+  const yAxis = useMemo(() => {
+    const goal = data.settings.profile?.goalWeightKg
+    const values = chart.flatMap((c) => [c.weight, c.trend])
+    if (!values.length) return { domain: [0, 1] as [number, number], ticks: [0, 1] }
+    // Show the goal line only when it sits near the data; a far goal would flatten the trend.
+    const g = goal ? displayWeight(goal, unit) : undefined
+    if (g !== undefined && g >= Math.min(...values) - 2 && g <= Math.max(...values) + 2) values.push(g)
+    const lo = Math.min(...values) - 0.5
+    const hi = Math.max(...values) + 0.5
+    const step = hi - lo <= 6 ? 1 : hi - lo <= 14 ? 2 : 5
+    const start = Math.floor(lo / step) * step
+    const end = Math.ceil(hi / step) * step
+    const ticks = Array.from({ length: Math.round((end - start) / step) + 1 }, (_, i) => start + i * step)
+    return { domain: [start, end] as [number, number], ticks }
+  }, [chart, data.settings.profile?.goalWeightKg, unit])
 
   const latest = series.at(-1)
   const first = series[0]
@@ -47,6 +71,37 @@ export function Weight({ data }: { data: AppData }) {
       ? Math.max(0, Math.min(100, ((first.trend - latest.trend) / (first.trend - goalKg)) * 100))
       : null
   const exists = data.weighIns.some((w) => w.date === date)
+  const history = useMemo(() => [...data.weighIns].sort((a, b) => b.date.localeCompare(a.date)), [data.weighIns])
+  const shownHistory = allHistory ? history : history.slice(0, HISTORY_ROWS)
+
+  // Tapping a history row loads it into the form above, where it can be corrected or deleted.
+  const edit = (w: WeighIn) => {
+    setDate(w.date)
+    setValue(w1(w.weightKg))
+    setNote(w.note ?? '')
+    setMore(w.date !== today() || !!w.note)
+    setEditing(true)
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    formRef.current?.querySelector('input')?.focus({ preventScroll: true })
+  }
+  const cancel = () => {
+    setDate(today())
+    setValue(todays ? w1(todays.weightKg) : '')
+    setNote('')
+    setMore(false)
+    setEditing(false)
+  }
+  const remove = () => {
+    const w = data.weighIns.find((x) => x.date === date)
+    if (!w) return
+    store.deleteWeight(w.date)
+    setDate(today())
+    setValue('')
+    setNote('')
+    setMore(false)
+    setEditing(false)
+    toast(`Deleted weigh-in for ${dayPhrase(w.date)}`, { label: 'Undo', run: () => store.logWeight(w) })
+  }
 
   return (
     <div className="screen">
@@ -54,11 +109,11 @@ export function Weight({ data }: { data: AppData }) {
         <section className="card weight-hero" aria-label="Weight summary">
           <p className="eyebrow">Trend weight</p>
           <p className="weight-number">
-            {displayWeight(latest.trend, unit)}
+            {w1(latest.trend)}
             <span className="unit"> {unit}</span>
           </p>
           <p className="weight-sub">
-            Last weigh-in {displayWeight(latest.weight, unit)} {unit}
+            Last weigh-in {w1(latest.weight)} {unit}
             {weekAgo && <> · <b>{change(weekAgo.trend, latest.trend)}</b> this week</>}
           </p>
           {goalKg && goalPct !== null && (
@@ -72,7 +127,7 @@ export function Weight({ data }: { data: AppData }) {
                 </span>
                 {projection && (
                   <span className="muted">
-                    ETA {fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                    Around {fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                 )}
               </p>
@@ -81,8 +136,8 @@ export function Weight({ data }: { data: AppData }) {
         </section>
       )}
 
-      <section className="card">
-        <h3>Log weigh-in</h3>
+      <section className="card weigh-form" ref={formRef}>
+        <h3>{editing && exists ? `Weigh-in, ${formatDayLabel(date)}` : 'Log weigh-in'}</h3>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -91,7 +146,8 @@ export function Weight({ data }: { data: AppData }) {
             if (v <= 0) return
             store.logWeight({ date, weightKg: inputWeightToKg(v, unit), note: note.trim() || undefined })
             setNote('')
-            toast(`Logged ${v} ${unit} for ${formatDayLabel(date).toLowerCase()}`)
+            setEditing(false)
+            toast(`Logged ${v} ${unit} for ${dayPhrase(date)}`)
           }}
         >
           <div className="weigh-row">
@@ -117,6 +173,16 @@ export function Weight({ data }: { data: AppData }) {
             </button>
           )}
           <p className="muted small">Weigh in first thing in the morning, after the bathroom, for consistent numbers.</p>
+          {editing && exists && (
+            <div className="danger-zone weigh-edit-actions">
+              <button type="button" className="btn" onClick={cancel}>
+                Cancel
+              </button>
+              <button type="button" className="btn danger" onClick={remove}>
+                Delete weigh-in
+              </button>
+            </div>
+          )}
         </form>
       </section>
 
@@ -129,6 +195,7 @@ export function Weight({ data }: { data: AppData }) {
             </span>
           </div>
           <Segmented
+            label="Chart range"
             value={range}
             onChange={setRange}
             options={[
@@ -144,7 +211,7 @@ export function Weight({ data }: { data: AppData }) {
                 <LineChart data={chart} margin={{ top: 10, right: 8, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 11, fill: 'var(--muted)' }} minTickGap={24} axisLine={false} tickLine={false} />
-                  <YAxis domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 11, fill: 'var(--muted)' }} allowDecimals={false} axisLine={false} tickLine={false} />
+                  <YAxis domain={yAxis.domain} ticks={yAxis.ticks} interval={0} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
                   <Tooltip
                     labelFormatter={(l) => formatShort(String(l))}
                     formatter={(v, n) => [`${v} ${unit}`, n === 'trend' ? 'Trend' : 'Weight']}
@@ -165,34 +232,31 @@ export function Weight({ data }: { data: AppData }) {
 
       {series.length > 0 && (
         <section className="card">
-          <h3>History</h3>
+          <div className="row between">
+            <h3>History</h3>
+            <span className="muted small">Tap a day to change it</span>
+          </div>
           <ul className="list">
-            {[...data.weighIns]
-              .sort((a, b) => b.date.localeCompare(a.date))
-              .map((w) => (
-                <li key={w.date} className="list-item row between">
-                  <div>
-                    <div className="item-name">{formatDayLabel(w.date)}</div>
-                    {w.note && <div className="muted small">{w.note}</div>}
-                  </div>
-                  <div className="row gap">
-                    <span className="kcal">
-                      {displayWeight(w.weightKg, unit)} {unit}
-                    </span>
-                    <button
-                      className="icon-btn small"
-                      aria-label={`Delete weigh-in, ${formatDayLabel(w.date)}`}
-                      onClick={() => {
-                        store.deleteWeight(w.date)
-                        toast('Weigh-in deleted', { label: 'Undo', run: () => store.logWeight(w) })
-                      }}
-                    >
-                      <IconX size={16} strokeWidth={2.4} />
-                    </button>
-                  </div>
-                </li>
-              ))}
+            {shownHistory.map((w) => (
+              <li key={w.date} className="list-item">
+                <button type="button" className="plain history-row" onClick={() => edit(w)} aria-current={editing && w.date === date ? 'true' : undefined}>
+                  <span>
+                    <span className="item-name">{formatDayLabel(w.date)}</span>
+                    {w.note && <span className="muted small">{w.note}</span>}
+                  </span>
+                  <span className="kcal">
+                    {w1(w.weightKg)}
+                    <span className="unit"> {unit}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
+          {history.length > HISTORY_ROWS && (
+            <button type="button" className="link small text-left" onClick={() => setAllHistory((v) => !v)} aria-expanded={allHistory}>
+              {allHistory ? 'Show fewer' : `Show all ${history.length} weigh-ins`}
+            </button>
+          )}
         </section>
       )}
     </div>

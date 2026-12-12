@@ -1,6 +1,6 @@
 import { uid } from './uid'
-import type { AppData, DateKey, ExerciseEntry, FoodEntry, MealSlot, Nutrients, SavedMeal, WeighIn } from './types'
-import { DATA_VERSION, DEFAULT_SETTINGS, MEAL_SLOTS, emptyData } from './types'
+import type { AppData, DateKey, EntryOrigin, ExerciseEntry, FoodEntry, MealSlot, Nutrients, SavedMeal, WeighIn } from './types'
+import { DATA_VERSION, DEFAULT_SETTINGS, ENTRY_ORIGINS, MEAL_SLOTS, emptyData } from './types'
 
 /**
  * Storage adapter. The web app uses localStorage; a React Native port can
@@ -56,6 +56,7 @@ function entry(v: unknown): FoodEntry | null {
     nutrients: nutrients(v.nutrients),
     servings: servings > 0 ? servings : 1,
     source: (['quick', 'saved', 'food'] as const).includes(v.source as 'quick') ? (v.source as FoodEntry['source']) : 'quick',
+    origin: ENTRY_ORIGINS.includes(v.origin as EntryOrigin) ? (v.origin as EntryOrigin) : undefined,
     createdAt: finite(v.createdAt, 0),
   }
 }

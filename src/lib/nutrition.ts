@@ -1,4 +1,4 @@
-import { addDays, lastNDays } from './date'
+import { addDays, fromDateKey, lastNDays } from './date'
 import type {
   ActivityLevel,
   AppData,
@@ -102,13 +102,21 @@ export function sortedWeighIns(weighIns: WeighIn[]): WeighIn[] {
 
 /**
  * Exponentially-smoothed trend weight (like the "trend" line in Libra / Happy Scale).
- * Smooths out day-to-day water fluctuations.
+ * Smooths out day-to-day water fluctuations. `alpha` is the weight given to one
+ * day's reading; a gap of n days between weigh-ins counts as n days of smoothing,
+ * so sparse weigh-ins move the trend as far as daily ones would.
  */
 export function trendWeights(weighIns: WeighIn[], alpha = 0.1): { date: DateKey; weight: number; trend: number }[] {
   const sorted = sortedWeighIns(weighIns)
   let trend: number | undefined
+  let prev: DateKey | undefined
   return sorted.map((w) => {
-    trend = trend === undefined ? w.weightKg : trend + alpha * (w.weightKg - trend)
+    if (trend === undefined || prev === undefined) trend = w.weightKg
+    else {
+      const days = Math.max(1, Math.round((fromDateKey(w.date).getTime() - fromDateKey(prev).getTime()) / 86_400_000))
+      trend = trend + (1 - (1 - alpha) ** days) * (w.weightKg - trend)
+    }
+    prev = w.date
     return { date: w.date, weight: w.weightKg, trend }
   })
 }

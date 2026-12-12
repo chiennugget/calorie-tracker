@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { addDays } from './date'
 import {
   adaptiveCalorieGoal,
+  weeklyRateAt,
   estimateTdee,
   projectGoalDate,
   recentFoods,
@@ -80,6 +81,8 @@ describe('estimateTdee', () => {
     expect(adaptiveCalorieGoal(2500, { goal: 'lose', ratePerWeekKg: 0.5, sex: 'male' })).toBe(1950)
     expect(adaptiveCalorieGoal(1500, { goal: 'lose', ratePerWeekKg: 1, sex: 'female' })).toBe(1200)
     expect(adaptiveCalorieGoal(2500, { goal: 'gain', ratePerWeekKg: 0.25, sex: 'male' })).toBe(2780)
+    // The 1,500 floor slows the loss; the rate at the floor says by how much.
+    expect(weeklyRateAt(1860, 1500)).toBeCloseTo(0.327, 3)
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SG_ADDONS, SG_DISHES, SG_DISH_BY_ID, computeDish, describeDish, searchSgDishes } from './sgFoods'
+import { DEFAULT_OPTIONS, SG_ADDONS, SG_DISHES, SG_DISH_BY_ID, computeDish, describeDish, searchSgDishes, setAddOnCount } from './sgFoods'
 
 describe('sg hawker database', () => {
   it('has unique ids, valid add-ons and sane macros', () => {
@@ -43,5 +43,34 @@ describe('sg hawker database', () => {
     expect(searchSgDishes('char kway teaw')[0].id).toBe('char_kway_teow')
     expect(searchSgDishes('chc').length).toBeGreaterThan(0)
     expect(searchSgDishes('bkm').map((d) => d.id)).toContain('bak_chor_mee')
+  })
+})
+
+describe('hawker add-on rules', () => {
+  const dish = SG_DISH_BY_ID['chicken_rice_steamed']
+
+  it('caps one-off modifiers at one, so skin can only come off once', () => {
+    const o = setAddOnCount(DEFAULT_OPTIONS, 'skin_off', 2)
+    expect(o.addOns.skin_off).toBe(1)
+    // Even if stale options sneak in a 2, the maths only counts it once.
+    const twice = computeDish(dish, { ...DEFAULT_OPTIONS, addOns: { skin_off: 2 } })
+    const once = computeDish(dish, { ...DEFAULT_OPTIONS, addOns: { skin_off: 1 } })
+    expect(twice.calories).toBe(once.calories)
+  })
+
+  it('extra rice and less rice cancel each other', () => {
+    const less = setAddOnCount(DEFAULT_OPTIONS, 'less_rice', 1)
+    const extra = setAddOnCount(less, 'extra_rice', 1)
+    expect(extra.addOns).toEqual({ extra_rice: 1 })
+    expect(setAddOnCount(extra, 'less_rice', 1).addOns).toEqual({ less_rice: 1 })
+  })
+
+  it('removes an add-on at zero', () => {
+    expect(setAddOnCount({ ...DEFAULT_OPTIONS, addOns: { extra_rice: 1 } }, 'extra_rice', 0).addOns).toEqual({})
+  })
+
+  it('names one-off modifiers plainly and counted add-ons with a count', () => {
+    const o = { ...DEFAULT_OPTIONS, addOns: { less_rice: 1, skin_off: 1 } }
+    expect(describeDish(dish, o)).toBe('Chicken rice (steamed) (less rice, no chicken skin)')
   })
 })

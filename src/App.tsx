@@ -1,12 +1,13 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { AddFoodSheet, type Tab as AddTab } from './components/AddFoodSheet'
-import { IconChart, IconChevronLeft, IconHome, IconScale, IconScan, IconUser } from './components/Icons'
+import { IconChart, IconChevronLeft, IconCloud, IconHome, IconLock, IconScale, IconUser } from './components/Icons'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { startCloud } from './cloud/cloud'
+import { startCloud, useCloud } from './cloud/cloud'
 import { Toaster, toast } from './components/toast'
 import { formatDayLabel, fromDateKey, today } from './lib/date'
-import { loggingStreak } from './lib/nutrition'
+import { shouldRemindBackup } from './lib/insights'
 import type { DateKey, MealSlot } from './lib/types'
+import { SLOT_LABELS } from './lib/types'
 import { store, useAppData } from './lib/useStore'
 import { Diary } from './screens/Diary'
 import { Settings, type SettingsPage } from './screens/Settings'
@@ -24,12 +25,13 @@ const TABS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
   { id: 'settings', label: 'Settings', Icon: IconUser },
 ]
 
-/** Default meal slot based on time of day. */
-function slotForNow(): MealSlot {
-  const h = new Date().getHours()
-  if (h < 11) return 'breakfast'
-  if (h < 15) return 'lunch'
-  if (h < 21) return 'dinner'
+/** Default meal slot based on time of day. Tea time (15:00–17:30) and supper count as snacks. */
+function slotForNow(d = new Date()): MealSlot {
+  const m = d.getHours() * 60 + d.getMinutes()
+  if (m < 11 * 60) return 'breakfast'
+  if (m < 15 * 60) return 'lunch'
+  if (m < 17 * 60 + 30) return 'snacks'
+  if (m < 21 * 60 + 30) return 'dinner'
   return 'snacks'
 }
 
@@ -85,10 +87,13 @@ export default function App() {
 
   const openAdd = (slot: MealSlot, tab?: AddTab) => {
     setLastSlot(slot)
-    setAddTab(tab)
+    setAddTab(tab ?? 'search')
     setAddSlot(slot)
   }
-  const streak = loggingStreak(data, today())
+  const cloud = useCloud()
+  const cloudOn = cloud.configured && !!cloud.email
+  const [now] = useState(() => Date.now())
+  const backupDue = !cloudOn && shouldRemindBackup(data, now)
   const title =
     tab === 'diary'
       ? date === today()
@@ -110,29 +115,32 @@ export default function App() {
           </button>
         ) : (
           <div className="title-block">
-            {subtitle && <p className="eyebrow">{subtitle}</p>}
             <h1>{title}</h1>
+            {subtitle && <p className="date-sub">{subtitle}</p>}
           </div>
         )}
-        <div className="topbar-pill">
-          <span className="streak-count" title={`${streak}-day logging streak`}>
-            <span aria-hidden>🔥</span> {streak}
-          </span>
-          <span className="divider" />
+        {!(tab === 'settings' && settingsPage) && (
           <button
-            className="avatar-btn"
-            aria-label="Settings"
+            className={`privacy-chip ${backupDue ? 'attention' : ''}`}
             onClick={() => {
-              if (tab !== 'settings') switchTab('settings')
+              setTab('settings')
+              openSettingsPage(cloudOn ? 'cloud' : 'data')
             }}
+            aria-label={
+              cloudOn ? 'Kept on this phone, with cloud backup on. Open backup settings' : 'Kept on this phone. Open backup settings'
+            }
           >
-            <IconUser size={20} />
+            <span className="lock" aria-hidden>
+              {cloudOn ? <IconCloud size={15} strokeWidth={2.4} /> : <IconLock size={15} strokeWidth={2.4} />}
+            </span>
+            {backupDue && <span className="pip" aria-hidden />}
+            On this phone
           </button>
-        </div>
+        )}
       </header>
       <main>
         <ErrorBoundary key={tab}>
-        <Suspense fallback={<div className="screen muted">Loading…</div>}>
+        <Suspense fallback={<div className="screen" aria-busy="true" aria-label="Loading" />}>
         <div className="tab-view" key={tab}>
         {tab === 'diary' && <Diary
             data={data}
@@ -147,6 +155,10 @@ export default function App() {
               setTab('settings')
               openSettingsPage('cloud')
             }}
+            onOpenBackup={() => {
+              setTab('settings')
+              openSettingsPage('data')
+            }}
           />}
         {tab === 'progress' && <Progress data={data} />}
         {tab === 'weight' && <Weight data={data} />}
@@ -159,12 +171,10 @@ export default function App() {
       </main>
 
       {tab === 'diary' && (
-        <div className="action-pill">
-          <button className="action-pill-main" onClick={() => openAdd(slotForNow())}>
-            <span className="action-title">Log food</span>
-          </button>
-          <button className="action-pill-btn" aria-label="Scan barcode" onClick={() => openAdd(slotForNow(), 'scan')}>
-            <IconScan size={24} />
+        <div className="log-bar">
+          <button className="log-btn" onClick={() => openAdd(slotForNow())}>
+            Log food
+            <span className="slot-hint">to {SLOT_LABELS[slotForNow()]}</span>
           </button>
         </div>
       )}

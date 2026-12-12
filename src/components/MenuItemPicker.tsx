@@ -1,3 +1,4 @@
+import type { EntryOrigin } from '../lib/types'
 import { useState } from 'react'
 import { FATSECRET_ATTRIBUTION, menuItemName, unitOf, type MenuItem } from '../lib/restaurantApi'
 import { scaleNutrients } from '../lib/nutrition'
@@ -34,6 +35,7 @@ function caveats(i: MenuItem): string[] {
 /** Choose an amount of a restaurant menu item (ours or FatSecret). */
 export function MenuItemPicker({ item, onAdd, onBack }: { item: MenuItem; onAdd: (f: PickedFood) => void; onBack: () => void }) {
   const perServing = item.basis === 'per_serving'
+  const origin: EntryOrigin = item.confidence === 'Calculated' ? 'calculated' : item.confidence === 'Official' ? 'official' : 'estimated'
   const unit = unitOf(item)
   const [amount, setAmount] = useState(perServing ? '1' : String(item.servingAmount ?? 100))
   const [save, setSave] = useState(false)
@@ -100,8 +102,8 @@ export function MenuItemPicker({ item, onAdd, onBack }: { item: MenuItem; onAdd:
           onClick={() =>
             onAdd(
               perServing
-                ? { name, nutrients: item.nutrients, servings: a, servingLabel, saveToMeals: save }
-                : { name, nutrients: total, servings: 1, servingLabel, saveToMeals: save },
+                ? { name, nutrients: item.nutrients, servings: a, servingLabel, origin, saveToMeals: save }
+                : { name, nutrients: total, servings: 1, servingLabel, origin, saveToMeals: save },
             )
           }
         >

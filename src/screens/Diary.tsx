@@ -1,19 +1,18 @@
 import { useState } from 'react'
 import { MealForm } from '../components/MealForm'
 import { toast } from '../components/toast'
-import { MacroLine, NumberField, Ring, Sheet, fmt, kcal, toNum } from '../components/ui'
-import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDrop, IconPlus, IconRun, IconUndo, IconX } from '../components/Icons'
-import { addDays, formatDayLabel, fromDateKey, today } from '../lib/date'
+import { MacroLine, NumberField, Sheet, fmt, kcal, toNum } from '../components/ui'
+import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy, IconDrop, IconPlus, IconRun, IconStar, IconUndo, IconX } from '../components/Icons'
+import { addDays, dayPhrase, formatDayLabel, fromDateKey, today } from '../lib/date'
 import { daySummary, entriesFor, entryTotal, sumEntries } from '../lib/nutrition'
-import { shouldRemindBackup, weekBudget, weekOf } from '../lib/insights'
+import { shouldRemindBackup, usualFoods, weekOf } from '../lib/insights'
 import { downloadBackup } from '../lib/backup'
 import { useCloud } from '../cloud/cloud'
 import { BLOCK_MESSAGES } from '../lib/cloudBackup'
 import { displayWater, waterIncrements } from '../lib/units'
 import { store } from '../lib/useStore'
-import type { AppData, DateKey, FoodEntry, MealSlot } from '../lib/types'
+import type { AppData, DateKey, EntryOrigin, FoodEntry, MealSlot } from '../lib/types'
 import { MEAL_SLOTS, SLOT_LABELS } from '../lib/types'
-import { MEAL_EMOJI } from '../components/mealEmoji'
 
 
 function WeekStrip({ date, setDate, data }: { date: DateKey; setDate: (d: DateKey) => void; data: AppData }) {
@@ -57,17 +56,17 @@ function WeekStrip({ date, setDate, data }: { date: DateKey; setDate: (d: DateKe
   )
 }
 
-function MacroRing({ label, value, goal, cls }: { label: string; value: number; goal: number; cls: string }) {
-  return (
-    <div className={`macro-ring ${cls}`}>
-      <Ring value={value} goal={goal} size={74} stroke={8}>
-        <b>{fmt(value)}</b>
-        <span>/{goal}g</span>
-      </Ring>
-      <span className="macro-label">{label}</span>
-      <span className="macro-left">{value > goal ? `${fmt(value - goal)}g over` : `${fmt(goal - value)}g left`}</span>
-    </div>
-  )
+const STAMP_LABELS: Record<EntryOrigin, string> = {
+  official: 'Official',
+  calculated: 'Calculated',
+  estimated: 'Estimated',
+  packaged: 'Label',
+}
+
+/** Where an entry's numbers came from, kept on the entry so the diary can say so. */
+export function SourceStamp({ origin }: { origin?: EntryOrigin }) {
+  if (!origin) return null
+  return <span className={`stamp ${origin}`}>{STAMP_LABELS[origin]}</span>
 }
 
 export function Diary({
@@ -77,6 +76,7 @@ export function Diary({
   onAdd,
   onOpenCalculator,
   onOpenCloud,
+  onOpenBackup,
 }: {
   data: AppData
   date: DateKey
@@ -84,13 +84,13 @@ export function Diary({
   onAdd: (slot: MealSlot) => void
   onOpenCalculator: () => void
   onOpenCloud: () => void
+  onOpenBackup: () => void
 }) {
   const s = daySummary(data, date)
   const g = data.settings.goals
   const [editing, setEditing] = useState<FoodEntry | null>(null)
   const [exerciseOpen, setExerciseOpen] = useState(false)
   const [copying, setCopying] = useState<MealSlot | null>(null)
-  const week = weekBudget(data, date)
   const [now] = useState(() => Date.now())
   const cloud = useCloud()
   const cloudOn = cloud.configured && !!cloud.email
@@ -98,7 +98,8 @@ export function Diary({
   const remindBackup = shouldRemindBackup(data, now)
   const cloudPaused = cloudOn && cloud.status === 'blocked' && cloud.block && cloud.block !== 'not-onboarded' ? cloud.block : null
   const over = s.remaining < 0
-  const pct = s.goal > 0 ? Math.min(100, Math.round((s.food.calories / s.goal) * 100)) : 0
+  const proteinLeft = g.protein - s.food.protein
+  const eatenPct = s.goal > 0 ? Math.min(100, (s.food.calories / s.goal) * 100) : 0
   const waterPct = g.waterMl > 0 ? Math.min(100, (s.water / g.waterMl) * 100) : 0
   const exercises = data.exercise.filter((x) => x.date === date)
   const waterDone = g.waterMl > 0 && s.water >= g.waterMl
@@ -118,222 +119,160 @@ export function Diary({
       {cloudPaused && (
         <section className="card notice-card" role="region" aria-label="Cloud backup paused">
           <p className="small">
-            <b>☁️ Cloud backup paused.</b> {BLOCK_MESSAGES[cloudPaused]}
+            <span className="notice-title">Cloud backup paused.</span> {BLOCK_MESSAGES[cloudPaused]}
           </p>
           <button className="btn primary" onClick={onOpenCloud}>
             Review cloud backup
           </button>
         </section>
       )}
-      {remindBackup && !cloudPaused && <BackupReminder data={data} onOpenCloud={cloud.configured && !cloudOn ? onOpenCloud : undefined} />}
-
-      <section className={`hero-card ${over ? 'over' : ''}`}>
-        <div className="hero-text">
-          <p className="hero-eyebrow">{over ? 'Over your goal' : 'Calories left'}</p>
-          <p className="hero-number">{kcal(Math.abs(s.remaining))}</p>
-          <p className="hero-sub">
-            {kcal(s.food.calories)} eaten · {kcal(s.goal)} goal
-          </p>
-          {s.exercise > 0 && (
-            <p className="hero-chip">
-              <IconRun size={16} /> {kcal(s.exercise)} kcal burned
-            </p>
-          )}
-        </div>
-        <Ring value={s.food.calories} goal={s.goal} size={112} stroke={12} className="on-color">
-          <b>{pct}%</b>
-        </Ring>
-      </section>
-
-      <section className="card macros-card">
-        <MacroRing label="Protein" value={s.food.protein} goal={g.protein} cls="p" />
-        <MacroRing label="Carbs" value={s.food.carbs} goal={g.carbs} cls="c" />
-        <MacroRing label="Fat" value={s.food.fat} goal={g.fat} cls="f" />
-      </section>
-
-      {week.eaten > 0 && (
-        <section className="card week-card" aria-label="This week">
-          <div className="row between">
-            <h3>This week</h3>
-            <span className={`kcal ${week.remaining < 0 ? 'neg' : ''}`}>
-              {week.remaining < 0 ? `${kcal(-week.remaining)} over` : `${kcal(week.remaining)} left`}
-            </span>
-          </div>
-          <div className={`bar ${week.remaining < 0 ? 'over' : ''}`} role="progressbar" aria-label="Weekly calories" aria-valuemin={0} aria-valuemax={week.budget} aria-valuenow={Math.round(week.eaten)}>
-            <div style={{ width: `${Math.min(100, (week.eaten / Math.max(1, week.budget)) * 100)}%` }} />
-          </div>
-          <p className="muted small">
-            {kcal(week.eaten)} of {kcal(week.budget)} kcal
-            {week.daysLeft > 1 && week.remaining > 0 && <> · about <b>{kcal(week.perDayLeft)}</b>/day for the next {week.daysLeft} days keeps you on track</>}
-            {week.skippedDays > 0 && <> · {week.skippedDays} unlogged {week.skippedDays === 1 ? 'day' : 'days'} left out</>}
-          </p>
-        </section>
+      {remindBackup && !cloudPaused && (
+        <BackupReminder data={data} now={now} onOpenCloud={cloud.configured && !cloudOn ? onOpenCloud : undefined} onOpenBackup={onOpenBackup} />
       )}
 
-      <div className="section-head section-title-row">
-        <h2 className="section-title">Meals</h2>
-        {s.food.calories > 0 && (
-          <span className="section-total">
-            {kcal(s.food.calories)}
-            <span className="unit"> kcal</span>
-          </span>
-        )}
-      </div>
-      {MEAL_SLOTS.map((slot) => {
-        const list = entriesFor(data, date, slot)
-        const total = sumEntries(list)
-        const canCopy = !list.length && entriesFor(data, addDays(date, -1), slot).length > 0
-        return (
-          <section key={slot} className={`meal-card ${slot}`}>
-            <header className="meal-head">
-              <span className="meal-emoji" aria-hidden>
-                {MEAL_EMOJI[slot]}
+      <div className="tingkat">
+        <section className="lid-wrap" aria-label="What's left today">
+          <div className="lid-handle" aria-hidden />
+          <div className="lid">
+            <div className="lid-figs">
+              <p className="lid-fig">
+                <span className="hero-number">{kcal(Math.abs(s.remaining))}</span>
+                <span className="unit">kcal</span>
+                <span className="lid-label">{over ? `over your ${kcal(s.goal)} goal` : `left of ${kcal(s.goal)}`}</span>
+              </p>
+              <p className="lid-fig">
+                <span className="protein-number">{fmt(Math.abs(proteinLeft))}</span>
+                <span className="unit">g</span>
+                <span className="lid-label">{proteinLeft > 0 ? 'protein to go' : 'protein goal reached'}</span>
+              </p>
+            </div>
+            <div
+              className="lid-meter"
+              role="progressbar"
+              aria-label="Calories eaten"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(s.goal)}
+              aria-valuenow={Math.round(s.food.calories)}
+            >
+              <div style={{ width: `${eatenPct}%` }} />
+            </div>
+            <p className="lid-sub">
+              <span>
+                Eaten <b>{kcal(s.food.calories)}</b>
               </span>
-              <div className="grow">
-                <h3>{SLOT_LABELS[slot]}</h3>
-                <p className="meal-meta">
-                  {list.length ? (
-                    <>
-                      <b className="meal-kcal">{kcal(total.calories)} kcal</b> · <MacroLine n={total} />
-                    </>
-                  ) : (
-                    'Nothing logged yet'
-                  )}
-                </p>
-              </div>
-              {list.length > 0 && (
-                <button className="meal-icon-btn" onClick={() => setCopying(slot)} aria-label={`Copy ${SLOT_LABELS[slot]} to another day`}>
-                  <IconCopy size={18} />
-                </button>
+              <span>
+                Carbs <b>{fmt(s.food.carbs)}</b> of {g.carbs} g
+              </span>
+              <span>
+                Fat <b>{fmt(s.food.fat)}</b> of {g.fat} g
+              </span>
+              {s.exercise > 0 && (
+                <span>
+                  Burned <b>{kcal(s.exercise)}</b>, not counted
+                </span>
               )}
-              <button className="meal-add" onClick={() => onAdd(slot)} aria-label={`Add to ${SLOT_LABELS[slot]}`}>
-                <IconPlus size={22} strokeWidth={2.4} />
-              </button>
-            </header>
-            {list.length > 0 && (
-              <ul className="meal-items">
-                {list.map((e) => {
-                  const t = entryTotal(e)
-                  const sub = `${e.servings !== 1 ? `${fmt(e.servings)} × ` : ''}${e.servingLabel ?? (e.servings !== 1 ? 'serving' : '')}`
-                  return (
-                    <li key={e.id}>
-                      <button className="meal-item" onClick={() => setEditing(e)}>
-                        <span className="grow">
-                          <span className="item-name">{e.name}</span>
-                          {sub && <span className="item-sub">{sub}</span>}
-                        </span>
-                        <span className="kcal">
-                          {kcal(t.calories)}
-                          <span className="unit"> kcal</span>
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-            {canCopy && (
-              <button
-                className="pill-btn copy-yesterday"
-                onClick={() => {
-                  const copies = store.copyEntries(addDays(date, -1), date, slot)
-                  const n = copies.length
-                  toast(`Copied ${n} item${n === 1 ? '' : 's'} from yesterday`, {
-                    label: 'Undo',
-                    run: () => store.deleteEntries(copies.map((c) => c.id)),
-                  })
-                }}
-              >
-                <IconCopy size={16} /> Copy yesterday's {SLOT_LABELS[slot].toLowerCase()}
-              </button>
-            )}
-          </section>
-        )
-      })}
-
-      <h2 className="section-title">Activity</h2>
-      <section className={`water-card ${waterDone ? 'done' : ''}`}>
-        <header className="meal-head">
-          <span className="meal-emoji" aria-hidden>
-            {waterDone ? <IconCheck size={22} strokeWidth={2.6} /> : <IconDrop size={22} />}
-          </span>
-          <div className="grow">
-            <h3>Water</h3>
-            <p className="meal-meta">
-              {waterDone ? 'Goal reached · ' : ''}
-              <b className="meal-kcal">{displayWater(s.water, data.settings.waterUnit)}</b> of {displayWater(g.waterMl, data.settings.waterUnit)}
             </p>
           </div>
-          {s.water > 0 && (
-            <button
-              className="meal-icon-btn"
-              aria-label={`Undo ${waterIncrements(data.settings.waterUnit)[0].label}`}
-              onClick={() => store.addWater(date, -waterIncrements(data.settings.waterUnit)[0].ml)}
-            >
-              <IconUndo size={18} />
-            </button>
-          )}
-        </header>
-        <div
-          className="water-bar"
-          role="progressbar"
-          aria-label="Water"
-          aria-valuemin={0}
-          aria-valuemax={g.waterMl}
-          aria-valuenow={Math.round(s.water)}
-        >
-          <div style={{ width: `${waterPct}%` }} />
-        </div>
-        <div className="water-actions">
-          {waterIncrements(data.settings.waterUnit).map((w) => (
-            <button key={w.label} className="pill-btn" onClick={() => store.addWater(date, w.ml)}>
-              {w.label}
-            </button>
-          ))}
-        </div>
-      </section>
+        </section>
 
-      <section className="card exercise-card">
-        <header className="meal-head">
-          <span className="meal-emoji" aria-hidden>
-            <IconRun size={22} />
-          </span>
-          <div className="grow">
-            <h3>Exercise</h3>
-            <p className="meal-meta">{s.exercise ? <><b className="meal-kcal">{kcal(s.exercise)} kcal</b> burned</> : 'Nothing logged yet'}</p>
+        {MEAL_SLOTS.map((slot) => (
+          <Tier
+            key={slot}
+            data={data}
+            date={date}
+            slot={slot}
+            since={now}
+            onAdd={() => onAdd(slot)}
+            onEdit={setEditing}
+            onCopy={() => setCopying(slot)}
+          />
+        ))}
+      </div>
+
+      <div className="extras">
+        <section className={`extra water-card ${waterDone ? 'done' : ''}`} aria-label="Water">
+          <header className="meal-head">
+            <span className="extra-icon" aria-hidden>
+              {waterDone ? <IconCheck size={20} strokeWidth={2.6} /> : <IconDrop size={20} />}
+            </span>
+            <div className="grow">
+              <h3>Water</h3>
+              <p className="meal-meta">
+                {waterDone ? 'Goal reached · ' : ''}
+                <b className="meal-kcal">{displayWater(s.water, data.settings.waterUnit)}</b> of {displayWater(g.waterMl, data.settings.waterUnit)}
+              </p>
+            </div>
+            {s.water > 0 && (
+              <button
+                className="meal-icon-btn"
+                aria-label={`Undo ${waterIncrements(data.settings.waterUnit)[0].label}`}
+                onClick={() => store.addWater(date, -waterIncrements(data.settings.waterUnit)[0].ml)}
+              >
+                <IconUndo size={18} />
+              </button>
+            )}
+          </header>
+          <div className="water-bar" role="progressbar" aria-label="Water" aria-valuemin={0} aria-valuemax={g.waterMl} aria-valuenow={Math.round(s.water)}>
+            <div style={{ width: `${waterPct}%` }} />
           </div>
-          <button className="meal-add" onClick={() => setExerciseOpen(true)} aria-label="Add exercise">
-            <IconPlus size={22} strokeWidth={2.4} />
-          </button>
-        </header>
-        {exercises.length > 0 && (
-          <ul className="meal-items">
-            {exercises.map((x) => (
-              <li key={x.id} className="meal-item static">
-                <span className="grow">
-                  <span className="item-name">{x.name}</span>
-                  {x.minutes ? <span className="item-sub">{x.minutes} min</span> : null}
-                </span>
-                <span className="kcal">
-                  {kcal(x.calories)}
-                  <span className="unit"> kcal</span>
-                </span>
-                <button
-                  className="icon-btn small"
-                  aria-label={`Delete exercise, ${x.name}`}
-                  onClick={() => {
-                    store.deleteExercise(x.id)
-                    toast(`Deleted ${x.name}`, { label: 'Undo', run: () => store.addExercise({ ...x }) })
-                  }}
-                >
-                  <IconX size={16} strokeWidth={2.4} />
-                </button>
-              </li>
+          <div className="water-actions">
+            {waterIncrements(data.settings.waterUnit).map((w) => (
+              <button key={w.label} className="pill-btn" onClick={() => store.addWater(date, w.ml)}>
+                {w.label}
+              </button>
             ))}
-          </ul>
-        )}
-        {s.exercise > 0 && <p className="exercise-note">Not added to your calorie budget.</p>}
-      </section>
+          </div>
+        </section>
+
+        <section className="extra exercise-card" aria-label="Exercise">
+          <header className="meal-head">
+            <span className="extra-icon" aria-hidden>
+              <IconRun size={20} />
+            </span>
+            <div className="grow">
+              <h3>Exercise</h3>
+              <p className="meal-meta">
+                {s.exercise ? (
+                  <>
+                    <b className="meal-kcal">{kcal(s.exercise)} kcal</b> burned · not added to your budget
+                  </>
+                ) : (
+                  'Nothing logged yet'
+                )}
+              </p>
+            </div>
+            <button className="meal-add" onClick={() => setExerciseOpen(true)} aria-label="Add exercise">
+              <IconPlus size={20} strokeWidth={2.4} />
+            </button>
+          </header>
+          {exercises.length > 0 && (
+            <ul className="meal-items">
+              {exercises.map((x) => (
+                <li key={x.id} className="meal-item static">
+                  <span className="grow">
+                    <span className="item-name">{x.name}</span>
+                    {x.minutes ? <span className="item-sub">{x.minutes} min</span> : null}
+                  </span>
+                  <span className="kcal">
+                    {kcal(x.calories)}
+                    <span className="unit"> kcal</span>
+                  </span>
+                  <button
+                    className="icon-btn small"
+                    aria-label={`Delete exercise, ${x.name}`}
+                    onClick={() => {
+                      store.deleteExercise(x.id)
+                      toast(`Deleted ${x.name}`, { label: 'Undo', run: () => store.addExercise({ ...x }) })
+                    }}
+                  >
+                    <IconX size={16} strokeWidth={2.4} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       <EntryEditor entry={editing} onClose={() => setEditing(null)} />
       <ExerciseSheet open={exerciseOpen} date={date} onClose={() => setExerciseOpen(false)} />
@@ -342,12 +281,140 @@ export function Diary({
   )
 }
 
+/** One tier of the carrier: a meal, banded in its colour, with what's packed in it. */
+function Tier({
+  data,
+  date,
+  slot,
+  since,
+  onAdd,
+  onEdit,
+  onCopy,
+}: {
+  data: AppData
+  date: DateKey
+  slot: MealSlot
+  /** Entries created after this moment settle into place as they arrive. */
+  since: number
+  onAdd: () => void
+  onEdit: (e: FoodEntry) => void
+  onCopy: () => void
+}) {
+  const label = SLOT_LABELS[slot]
+  const list = entriesFor(data, date, slot)
+  const total = sumEntries(list)
+  const usual = list.length ? undefined : usualFoods(data, slot, 1)[0]?.entry
+  const canCopy = !list.length && !usual && entriesFor(data, addDays(date, -1), slot).length > 0
+  return (
+    <section className={`meal-card ${slot}`} aria-label={label}>
+      <header className="meal-head">
+        <h3 className="grow">{label}</h3>
+        {list.length > 0 && (
+          <>
+            <span className="meal-total">
+              {kcal(total.calories)}
+              <span className="unit"> kcal</span>
+            </span>
+            <button className="meal-icon-btn" onClick={onCopy} aria-label={`Copy ${label} to another day`}>
+              <IconCopy size={18} />
+            </button>
+          </>
+        )}
+        <button className="meal-add" onClick={onAdd} aria-label={`Add to ${label}`}>
+          <IconPlus size={20} strokeWidth={2.4} />
+        </button>
+      </header>
+      {list.length > 0 && (
+        <>
+          <ul className="meal-items">
+            {list.map((e) => {
+              const t = entryTotal(e)
+              const sub = `${e.servings !== 1 ? `${fmt(e.servings)} × ` : ''}${e.servingLabel ?? (e.servings !== 1 ? 'serving' : '')}`
+              return (
+                <li key={e.id} className={e.createdAt > since ? 'fresh' : undefined}>
+                  <button className="meal-item" onClick={() => onEdit(e)}>
+                    <span className="grow">
+                      <span className="item-name">
+                        {e.name}
+                        <SourceStamp origin={e.origin} />
+                      </span>
+                      {sub && <span className="item-sub">{sub}</span>}
+                    </span>
+                    <span className="kcal">{kcal(t.calories)}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="meal-macros">
+            <MacroLine n={total} />
+          </p>
+        </>
+      )}
+      {usual && (
+        <UsualButton
+          entry={usual}
+          label={label}
+          onLog={() => {
+            const added = store.addEntry({
+              date,
+              slot,
+              name: usual.name,
+              nutrients: usual.nutrients,
+              servings: usual.servings,
+              servingLabel: usual.servingLabel,
+              source: usual.source,
+              savedMealId: usual.savedMealId,
+              barcode: usual.barcode,
+              origin: usual.origin,
+            })
+            toast(`Added ${usual.name} to ${label}`, { label: 'Undo', run: () => store.deleteEntry(added.id) })
+          }}
+        />
+      )}
+      {canCopy && (
+        <button
+          className="pill-btn copy-yesterday"
+          onClick={() => {
+            const copies = store.copyEntries(addDays(date, -1), date, slot)
+            const n = copies.length
+            toast(`Copied ${n} item${n === 1 ? '' : 's'} from yesterday`, {
+              label: 'Undo',
+              run: () => store.deleteEntries(copies.map((c) => c.id)),
+            })
+          }}
+        >
+          <IconCopy size={16} /> Copy yesterday's {label.toLowerCase()}
+        </button>
+      )}
+      {!list.length && !usual && !canCopy && <p className="tier-empty">Nothing logged yet</p>}
+    </section>
+  )
+}
+
+/** An empty tier's usual food, logged in one tap. */
+function UsualButton({ entry, label, onLog }: { entry: FoodEntry; label: string; onLog: () => void }) {
+  const t = entryTotal(entry)
+  return (
+    <button className="usual-btn" onClick={onLog} aria-label={`Log your usual ${entry.name} to ${label}, ${kcal(t.calories)} kcal`}>
+      <span className="grow">
+        <span className="muted">Usual: </span>
+        {entry.name}
+      </span>
+      <span className="usual-kcal">
+        <IconPlus size={16} strokeWidth={2.6} />
+        {kcal(t.calories)}
+      </span>
+    </button>
+  )
+}
+
 function WelcomeCard({ onOpenCalculator, onOpenCloud }: { onOpenCalculator: () => void; onOpenCloud?: () => void }) {
   return (
-    <section className="card welcome-card">
-      <h3>Welcome 👋</h3>
+    <section className="card welcome-card" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">Welcome to Caltrack</h2>
       <p className="small">
-        Everything stays on this phone, with no account needed. Start by working out your calorie and protein targets. It takes about 30
+        Your diary is kept on this phone, with no account needed. Start by working out your calorie and protein targets. It takes about 30
         seconds.
       </p>
       <div className="row gap wrap">
@@ -366,18 +433,29 @@ function WelcomeCard({ onOpenCalculator, onOpenCloud }: { onOpenCalculator: () =
           </button>
         </p>
       )}
-      <p className="muted small">Tip: add this page to your home screen to use it like an app, even offline.</p>
+      <p className="muted small">Add this page to your home screen to use it like an app, even offline.</p>
     </section>
   )
 }
 
-function BackupReminder({ data, onOpenCloud }: { data: AppData; onOpenCloud?: () => void }) {
-  const never = !data.meta.lastBackupAt
+function BackupReminder({
+  data,
+  now,
+  onOpenCloud,
+  onOpenBackup,
+}: {
+  data: AppData
+  now: number
+  onOpenCloud?: () => void
+  onOpenBackup: () => void
+}) {
+  const last = data.meta.lastBackupAt
+  const days = last ? Math.floor((now - last) / 86_400_000) : null
   return (
     <section className="card notice-card" role="region" aria-label="Backup reminder">
       <p className="small">
-        <b>💾 {never ? "You haven't backed up yet." : 'Time for a backup.'}</b> Your diary only lives in this browser. Clearing site
-        data or losing your phone would erase it.
+        <span className="notice-title">{days === null ? 'No backup yet.' : `Last backup ${days} days ago.`}</span> Your diary is kept on
+        this phone only. A backup file keeps a copy safe if the phone is lost or the browser's data is cleared.
       </p>
       <div className="row gap wrap">
         {onOpenCloud && (
@@ -392,6 +470,9 @@ function BackupReminder({ data, onOpenCloud }: { data: AppData; onOpenCloud?: ()
           Later
         </button>
       </div>
+      <button className="link small" onClick={onOpenBackup}>
+        More backup options
+      </button>
     </section>
   )
 }
@@ -420,7 +501,7 @@ function CopyMealBody({ from, slot, onClose }: { from: DateKey; slot: MealSlot; 
         if (to === from && toSlot === slot) return
         const copies = store.copyEntries(from, to, slot, toSlot)
         onClose()
-        toast(`Copied ${copies.length} item${copies.length === 1 ? '' : 's'} to ${SLOT_LABELS[toSlot]}, ${formatDayLabel(to).toLowerCase()}`, {
+        toast(`Copied ${copies.length} item${copies.length === 1 ? '' : 's'} to ${SLOT_LABELS[toSlot]}, ${dayPhrase(to)}`, {
           label: 'Undo',
           run: () => store.deleteEntries(copies.map((c) => c.id)),
         })
@@ -450,7 +531,7 @@ function CopyMealBody({ from, slot, onClose }: { from: DateKey; slot: MealSlot; 
         </label>
       </div>
       <button className="btn primary" disabled={to === from && toSlot === slot}>
-        Copy to {formatDayLabel(to).toLowerCase()}
+        Copy to {dayPhrase(to)}
       </button>
     </form>
   )
@@ -493,18 +574,24 @@ function EntryEditorBody({ entry, onClose }: { entry: FoodEntry; onClose: () => 
               onClose()
             }}
           />
-          <div className="row gap">
+          <button
+            className="btn ghost"
+            onClick={() => {
+              store.saveMeal({ name: entry.name, nutrients: entry.nutrients, servingLabel: entry.servingLabel, barcode: entry.barcode })
+              toast(`Saved "${entry.name}" to My Meals`)
+            }}
+          >
+            <IconStar size={16} /> Save to My Meals
+          </button>
+          {entry.origin && (
+            <p className="muted small">
+              Source: <SourceStamp origin={entry.origin} />
+            </p>
+          )}
+          {/* Delete stands apart from the other actions, so it's never hit by accident. */}
+          <div className="danger-zone">
             <button
-              className="btn ghost grow"
-              onClick={() => {
-                store.saveMeal({ name: entry.name, nutrients: entry.nutrients, servingLabel: entry.servingLabel, barcode: entry.barcode })
-                toast(`Saved "${entry.name}" to My Meals`)
-              }}
-            >
-              ☆ Save to My Meals
-            </button>
-            <button
-              className="btn danger grow"
+              className="btn danger"
               onClick={() => {
                 const copy = entry
                 store.deleteEntry(entry.id)

@@ -8,7 +8,8 @@ export interface Nutrients {
   fat: number // grams
 }
 
-export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snacks'] as const
+// Tier order on Today: snacks sit between lunch and dinner, like a tingkat packed for the day.
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'snacks', 'dinner'] as const
 export type MealSlot = (typeof MEAL_SLOTS)[number]
 
 export const SLOT_LABELS: Record<MealSlot, string> = {
@@ -23,6 +24,10 @@ export type DateKey = string
 
 export type EntrySource = 'quick' | 'saved' | 'food'
 
+/** Where an entry's numbers came from, shown as a stamp on the diary. */
+export type EntryOrigin = 'official' | 'calculated' | 'estimated' | 'packaged'
+export const ENTRY_ORIGINS: readonly EntryOrigin[] = ['official', 'calculated', 'estimated', 'packaged']
+
 export interface FoodEntry {
   id: string
   date: DateKey
@@ -35,6 +40,7 @@ export interface FoodEntry {
   source: EntrySource
   savedMealId?: string
   barcode?: string
+  origin?: EntryOrigin
   createdAt: number
 }
 

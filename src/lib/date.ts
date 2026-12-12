@@ -37,6 +37,12 @@ export function formatDayLabel(key: DateKey, now: DateKey = today()): string {
   })
 }
 
+/** formatDayLabel for mid-sentence use: "today", "yesterday", but "Wed, 9 Dec" keeps its capitals. */
+export function dayPhrase(key: DateKey, now: DateKey = today()): string {
+  const label = formatDayLabel(key, now)
+  return key === now || key === addDays(now, -1) || key === addDays(now, 1) ? label.toLowerCase() : label
+}
+
 export function formatShort(key: DateKey): string {
   return fromDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }

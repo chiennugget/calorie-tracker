@@ -292,13 +292,32 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .lid-figs { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; align-items: end; }
 .lid-fig + .lid-fig { text-align: right; }
 .hero-number { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1; }
-.lid-fig .protein-number { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.lid-fig .protein-number, .lid-fig .side-number { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .lid-fig .unit { font-size: 0.95rem; font-weight: 650; color: var(--lid-muted); margin-left: 3px; letter-spacing: 0; }
 .lid-label { display: block; font-size: 0.86rem; font-weight: 600; color: var(--lid-muted); margin-top: 6px; }
 .lid-meter { height: 6px; border-radius: 99px; background: rgb(255 255 255 / 0.18); overflow: hidden; }
 .lid-meter > div { height: 100%; background: var(--lid-ink); border-radius: 99px; transition: width 0.5s var(--ease-out); }
 .lid-sub { font-size: 0.84rem; color: var(--lid-muted); font-weight: 550; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .lid-sub b { color: var(--lid-ink); font-weight: 700; }
+.lid-empty { font-size: 0.95rem; font-weight: 600; color: var(--lid-ink); padding: 6px 0; }
+
+/* Tiers outside Today: the same enamel, with a plain seam band (slot colours belong to meals). */
+.tier { background: var(--card); border-radius: var(--radius-sm); box-shadow: inset 0 6px 0 var(--band, var(--border)); padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tier h3 { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.015em; }
+.tier h3 + .muted { margin-top: -6px; }
+
+/* Progress: the average day drawn as a small tingkat, tier heights by share. */
+.pack { display: grid; grid-template-columns: 56px 1fr; column-gap: 14px; row-gap: 4px; align-items: center; }
+.pack-cap { display: flex; flex-direction: column; align-self: end; }
+.pack-handle { height: 9px; margin: 0 9px; border: 3px solid var(--lid); border-bottom: 0; border-radius: 9px 9px 0 0; }
+.pack-lid { height: 10px; border-radius: 6px 6px 3px 3px; background: var(--lid); }
+.pack-tier { display: block; border-radius: 5px; background: var(--band-soft); box-shadow: inset 0 4px 0 var(--band); }
+.pack-tier.breakfast { --band: var(--breakfast); --band-soft: var(--breakfast-soft); }
+.pack-tier.lunch { --band: var(--lunch); --band-soft: var(--lunch-soft); }
+.pack-tier.snacks { --band: var(--snacks); --band-soft: var(--snacks-soft); }
+.pack-tier.dinner { --band: var(--dinner); --band-soft: var(--dinner-soft); }
+.pack-label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; }
+.pack-label .kcal { white-space: nowrap; }
 
 /* Each meal is a tier: enamel white, banded in its own colour. */
 .meal-card { background: var(--card); border-radius: var(--radius-sm); box-shadow: inset 0 6px 0 var(--band, var(--border)); padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -354,7 +373,7 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
   bottom: calc(76px + env(safe-area-inset-bottom));
   width: min(608px, calc(100% - 32px));
 }
-.log-btn { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; border: none; border-radius: 14px; background: var(--ink-btn); color: var(--ink-btn-text); font-size: 1.06rem; font-weight: 750; cursor: pointer; box-shadow: var(--shadow-float); }
+.log-btn { width: 100%; min-height: 54px; display: flex; align-items: baseline; justify-content: center; gap: 0.3em; padding: 15px 16px; border: none; border-radius: 14px; background: var(--ink-btn); color: var(--ink-btn-text); font-size: 1.06rem; font-weight: 750; cursor: pointer; box-shadow: var(--shadow-float); }
 .log-btn .slot-hint { font-weight: 550; opacity: 0.72; }
 
 /* ---------- Tab bar ---------- */
@@ -440,8 +459,6 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Diary extras: first-run and calm backup notices */
-.week-card { gap: 8px; }
-.week-card h3 { margin: 0; }
 .welcome-card { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .welcome-card h2 { font-size: 1.2rem; font-weight: 800; }
 .notice-card { background: var(--card); }
@@ -455,32 +472,18 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .bar.over > div { background: var(--text); }
 
 /* Weight: summary first, then a one-row log form */
-.weight-hero { gap: 4px; }
-.weight-number { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; }
-.weight-number .unit, .weight-change-value .unit { font-size: 1.1rem; font-weight: 650; letter-spacing: 0; color: var(--muted); }
-.weight-sub { font-size: 0.9rem; color: var(--muted); }
-.weight-sub b { color: var(--text); font-weight: 750; }
-.goal-progress { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
-.goal-progress .bar > div { background: var(--accent); }
+.weight-change-value .unit { font-size: 1.1rem; font-weight: 650; letter-spacing: 0; color: var(--muted); }
 .weigh-row { display: flex; align-items: flex-end; gap: 8px; }
 .weigh-row .field { flex: 1; }
 .weigh-row .btn { flex-shrink: 0; min-width: 96px; }
 
 /* Progress: meal share bars, banded like the tiers */
-.meal-share { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.meal-share li { display: flex; align-items: center; gap: 12px; }
-.meal-dot { width: 6px; align-self: stretch; border-radius: 3px; flex-shrink: 0; background: var(--border); }
-.meal-share li.breakfast .meal-dot, .meal-share li.breakfast .share-bar > div { background: var(--breakfast); }
-.meal-share li.lunch .meal-dot, .meal-share li.lunch .share-bar > div { background: var(--lunch); }
-.meal-share li.dinner .meal-dot, .meal-share li.dinner .share-bar > div { background: var(--dinner); }
-.meal-share li.snacks .meal-dot, .meal-share li.snacks .share-bar > div { background: var(--snacks); }
 .share-bar { height: 6px; margin-top: 6px; border-radius: 99px; background: var(--grid); overflow: hidden; }
 .share-bar > div { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.4s var(--ease-out); }
 .macro-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .macro-bars li.p .share-bar > div { background: var(--protein); }
 .macro-bars li.c .share-bar > div { background: var(--carbs); }
 .macro-bars li.f .share-bar > div { background: var(--fat); }
-.range-card > .muted.small { margin-top: -4px; }
 .stack-tight { display: flex; flex-direction: column; gap: 8px; }
 .weight-change { display: flex; flex-direction: column; gap: 2px; }
 .weight-change-value { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }

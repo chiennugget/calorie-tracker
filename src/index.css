@@ -8,37 +8,37 @@
 
 :root {
   /* Surfaces */
-  --bg: #e9efe9;
-  --card: #fdfcf8;
-  --card-2: #f1f5f1;
-  --text: #1e2b27;
-  --muted: #52625b;
-  --border: #cfdad3;
-  --grid: #dfe7e1;
-  --shadow: 0 1px 0 rgb(30 43 39 / 0.06);
-  --shadow-float: 0 10px 28px rgb(30 43 39 / 0.16), 0 2px 6px rgb(30 43 39 / 0.08);
+  --bg: #fbf7f1;
+  --card: #ffffff;
+  --card-2: #f5efe6;
+  --text: #1b1915;
+  --muted: #675f56;
+  --border: #e4dbcd;
+  --grid: #f0e9de;
+  --shadow: 0 1px 0 rgb(27 25 21 / 0.06);
+  --shadow-float: 0 10px 28px rgb(27 25 21 / 0.16), 0 2px 6px rgb(27 25 21 / 0.08);
 
   /* Jade enamel */
-  --accent: #2e7d6b;
-  --accent-strong: #236354;
+  --accent: #1b1915;
+  --accent-strong: #1b1915;
   --accent-ink: #ffffff;
-  --accent-soft: #dcebe4;
+  --accent-soft: #efe8dd;
   --lid: #276b5c;
   --lid-ink: #f4f8f5;
   --lid-muted: #dcebe4;
-  --ink-btn: #1e2b27;
+  --ink-btn: #1b1915;
   --ink-btn-text: #ffffff;
-  --good: #2e7d6b;
+  --good: #1b1915;
   --bad: #b3412f;
   --warn-bg: #f5edd6;
   --warn-ink: #634700;
 
   /* Data colours (bars, swatches) and text-safe inks */
-  --protein: #2e7d6b;
+  --protein: #d4694a;
   --carbs: #d9a93a;
   --fat: #a58bd0;
   --water: #4f8fc6;
-  --protein-ink: #236354;
+  --protein-ink: #a3452a;
   --carbs-ink: #6f520c;
   --fat-ink: #63479a;
 
@@ -52,7 +52,11 @@
   --snacks-soft: #e4edf7;
   --dinner-soft: #ede6f6;
 
-  --seg-active: #fdfcf8;
+  --seg-active: #ffffff;
+  /* Chart bars for days within goal; over-goal days are drawn in ink. */
+  --bar: #9c8f7d;
+  /* Input and select outlines: stronger than the card seam so fields read as fields. */
+  --field-border: #c9bdab;
   --radius: 12px;
   --radius-sm: 10px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -71,29 +75,29 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111916;
-    --card: #1a2420;
-    --card-2: #212d28;
-    --text: #e6efe9;
-    --muted: #9db0a7;
-    --border: #2c3a34;
-    --grid: #26332d;
+    --bg: #14120f;
+    --card: #1f1c18;
+    --card-2: #2a2621;
+    --text: #f2ede5;
+    --muted: #a69d91;
+    --border: #3a342c;
+    --grid: #2a2621;
     --shadow: none;
     --shadow-float: 0 10px 30px rgb(0 0 0 / 0.5);
-    --accent: #6cc0a8;
-    --accent-strong: #8fd3c0;
-    --accent-ink: #0b1a15;
-    --accent-soft: #1d3a31;
+    --accent: #f2ede5;
+    --accent-strong: #f2ede5;
+    --accent-ink: #14120f;
+    --accent-soft: #2f2a24;
     --lid: #1f4b40;
     --lid-ink: #eef7f2;
     --lid-muted: #a9cfc2;
-    --ink-btn: #e6efe9;
-    --ink-btn-text: #111916;
-    --good: #6cc0a8;
+    --ink-btn: #f2ede5;
+    --ink-btn-text: #14120f;
+    --good: #f2ede5;
     --bad: #f08a76;
     --warn-bg: #33291a;
     --warn-ink: #edd29a;
-    --protein: #6cc0a8;
+    --protein: #e8896b;
     --carbs: #e2b84f;
     --fat: #b9a0e2;
     --water: #7fb3e0;
@@ -104,7 +108,9 @@
     --lunch-soft: #322c1b;
     --snacks-soft: #1f2b38;
     --dinner-soft: #2a2438;
-    --seg-active: #2c3a34;
+    --seg-active: #3a342c;
+    --bar: #7a7064;
+    --field-border: #554d43;
     color-scheme: dark;
   }
 }
@@ -187,12 +193,12 @@ p { margin: 0; }
 
 /* ---------- Inputs ---------- */
 input, select {
-  width: 100%; height: 48px; background: var(--card); border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  width: 100%; height: 48px; background: var(--card); border: 1.5px solid var(--field-border); border-radius: var(--radius-sm);
   padding: 0 14px; font-size: 1rem; line-height: 1; outline: none; -webkit-appearance: none; appearance: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 input::placeholder { color: var(--muted); opacity: 1; }
-select { padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2352625b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; text-overflow: ellipsis; cursor: pointer; }
+select { padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23675f56' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; text-overflow: ellipsis; cursor: pointer; }
 input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input[type='number'] { -moz-appearance: textfield; }
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -234,6 +240,8 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .pill-btn.ghost { background: transparent; border-color: transparent; color: var(--muted); padding-inline: 8px; }
 .pill-btn.dark { background: var(--ink-btn); color: var(--ink-btn-text); border-color: var(--ink-btn); }
 .link { background: none; border: none; padding: 6px 0; color: var(--accent-strong); font-weight: 700; cursor: pointer; }
+/* Ink links need an underline to read as tappable; back links carry a chevron instead. */
+.link:not(.back) { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .link.back { display: inline-flex; align-items: center; gap: 2px; margin-left: -4px; min-height: 40px; }
 .link.muted { color: var(--muted); }
 .plain { background: none; border: none; padding: 0; cursor: pointer; }
@@ -249,7 +257,7 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 /* Segmented choice: a radio group drawn as one enamel band. */
 .segmented { display: flex; background: var(--grid); border-radius: var(--radius); padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .segmented button { position: relative; flex: 1 1 0; min-width: max-content; min-height: 40px; border: none; background: none; padding: 8px 10px; border-radius: 9px; font-size: 0.9rem; font-weight: 650; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background 0.18s, color 0.18s; }
-.segmented button[aria-checked='true'], .segmented button.active { background: var(--seg-active); color: var(--text); box-shadow: 0 1px 2px rgb(30 43 39 / 0.12); }
+.segmented button[aria-checked='true'], .segmented button.active { background: var(--seg-active); color: var(--text); box-shadow: 0 1px 2px rgb(27 25 21 / 0.12); }
 
 /* ---------- Lists ---------- */
 .list { list-style: none; margin: 0; padding: 0; }
@@ -386,7 +394,7 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 
 /* ---------- Sheets ---------- */
 .sheet { border: none; padding: 0; margin: auto auto 0; width: 100%; max-width: 640px; max-height: 92dvh; border-radius: 20px 20px 0 0; background: var(--bg); color: var(--text); overscroll-behavior: contain; }
-.sheet::backdrop { background: rgb(17 25 22 / 0.45); }
+.sheet::backdrop { background: rgb(20 18 15 / 0.45); }
 @media (min-width: 700px) { .sheet { margin: auto; border-radius: 20px; } }
 .sheet-inner { display: flex; flex-direction: column; max-height: 92dvh; }
 .sheet.tall { height: 92dvh; }
@@ -409,7 +417,7 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .slot-token.dinner { --band: var(--dinner); --band-soft: var(--dinner-soft); }
 .source-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 4px; background: var(--grid); border-radius: var(--radius); flex: 1; }
 .source-tabs button { min-height: 40px; padding: 6px 4px; border: none; border-radius: 9px; background: none; color: var(--muted); font-size: 0.9rem; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background 0.18s, color 0.18s; }
-.source-tabs button[aria-selected='true'] { background: var(--seg-active); color: var(--text); box-shadow: 0 1px 2px rgb(30 43 39 / 0.12); }
+.source-tabs button[aria-selected='true'] { background: var(--seg-active); color: var(--text); box-shadow: 0 1px 2px rgb(27 25 21 / 0.12); }
 .search-field { position: relative; display: flex; align-items: center; }
 .search-field input { padding-left: 42px; padding-right: 52px; height: 50px; }
 .search-field .search-icon { position: absolute; left: 14px; color: var(--muted); pointer-events: none; display: grid; }
@@ -505,9 +513,7 @@ input[type='checkbox'] { -webkit-appearance: auto; appearance: auto; width: 20px
 .app:has(.log-bar) .toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
 /* At the top of an open sheet, clear of the list you're adding from and its pinned Add bar. */
 body:has(.sheet[open]) .toast { bottom: auto; top: calc(12px + env(safe-area-inset-top)); animation-name: drop; }
-.toast button { background: none; padding: 6px 2px; min-height: 32px; border: none; color: #9fdcc9; font-weight: 800; cursor: pointer; }
-/* In dark mode the toast is light, so Undo takes the deep jade. */
-@media (prefers-color-scheme: dark) { .toast button { color: #1f5f50; } }
+.toast button { background: none; padding: 6px 2px; min-height: 32px; border: none; color: var(--ink-btn-text); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes drop { from { opacity: 0; transform: translate(-50%, -8px); } }
 

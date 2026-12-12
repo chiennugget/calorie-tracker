@@ -179,7 +179,7 @@ export function Progress({ data }: { data: AppData }) {
                 <Bar dataKey="calories" radius={[8, 8, 8, 8]} isAnimationActive={false}>
                   {chart.map((c) => (
                     // Over-goal days are drawn in ink rather than alarm red: information, not failure.
-                    <Cell key={c.date} fill={c.over ? 'var(--text)' : 'var(--accent)'} />
+                    <Cell key={c.date} fill={c.over ? 'var(--text)' : 'var(--bar)'} />
                   ))}
                 </Bar>
               </BarChart>

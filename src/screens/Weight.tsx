@@ -105,160 +105,184 @@ export function Weight({ data }: { data: AppData }) {
 
   return (
     <div className="screen">
-      {latest && (
-        <section className="card weight-hero" aria-label="Weight summary">
-          <p className="eyebrow">Trend weight</p>
-          <p className="weight-number">
-            {w1(latest.trend)}
-            <span className="unit"> {unit}</span>
-          </p>
-          <p className="weight-sub">
-            Last weigh-in {w1(latest.weight)} {unit}
-            {weekAgo && <> · <b>{change(weekAgo.trend, latest.trend)}</b> this week</>}
-          </p>
-          {goalKg && goalPct !== null && (
-            <div className="goal-progress">
-              <div className="bar" role="progressbar" aria-label="Progress to goal weight" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalPct)}>
-                <div style={{ width: `${goalPct}%` }} />
-              </div>
-              <p className="row between small">
-                <span>
-                  <b>{change(latest.trend, goalKg).replace(/^[+\u2212]/, '')}</b> to {displayWeight(goalKg, unit)} {unit}
-                </span>
-                {projection && (
-                  <span className="muted">
-                    Around {fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </span>
+      <div className="tingkat">
+        <section className="lid-wrap" aria-label="Weight summary">
+          <div className="lid-handle" aria-hidden />
+          <div className="lid">
+            {latest ? (
+              <>
+                <div className="lid-figs">
+                  <p className="lid-fig">
+                    <span className="hero-number">{w1(latest.trend)}</span>
+                    <span className="unit">{unit}</span>
+                    <span className="lid-label">trend weight</span>
+                  </p>
+                  {weekAgo && (
+                    <p className="lid-fig">
+                      <span className="side-number">{signed(latest.trend - weekAgo.trend, displayWeight(Math.abs(latest.trend - weekAgo.trend), unit))}</span>
+                      <span className="unit">{unit}</span>
+                      <span className="lid-label">this week</span>
+                    </p>
+                  )}
+                </div>
+                {goalKg && goalPct !== null && (
+                  <div
+                    className="lid-meter"
+                    role="progressbar"
+                    aria-label="Progress to goal weight"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(goalPct)}
+                  >
+                    <div style={{ width: `${goalPct}%` }} />
+                  </div>
                 )}
-              </p>
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="card weigh-form" ref={formRef}>
-        <h3>{editing && exists ? `Weigh-in, ${formatDayLabel(date)}` : 'Log weigh-in'}</h3>
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            const v = toNum(value)
-            if (v <= 0) return
-            store.logWeight({ date, weightKg: inputWeightToKg(v, unit), note: note.trim() || undefined })
-            setNote('')
-            setEditing(false)
-            toast(`Logged ${v} ${unit} for ${dayPhrase(date)}`)
-          }}
-        >
-          <div className="weigh-row">
-            <NumberField label="Weight" value={value} onChange={setValue} suffix={unit} step="0.1" />
-            <button className="btn primary" disabled={toNum(value) <= 0}>
-              {exists ? 'Update' : 'Save'}
-            </button>
-          </div>
-          {more ? (
-            <div className="grid-2">
-              <label className="field">
-                <span>Date</span>
-                <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
-              </label>
-              <label className="field">
-                <span>Note (optional)</span>
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after holiday" />
-              </label>
-            </div>
-          ) : (
-            <button type="button" className="link small text-left" onClick={() => setMore(true)}>
-              {date === today() ? 'Today' : formatDayLabel(date)} · Change date or add a note
-            </button>
-          )}
-          <p className="muted small">Weigh in first thing in the morning, after the bathroom, for consistent numbers.</p>
-          {editing && exists && (
-            <div className="danger-zone weigh-edit-actions">
-              <button type="button" className="btn" onClick={cancel}>
-                Cancel
-              </button>
-              <button type="button" className="btn danger" onClick={remove}>
-                Delete weigh-in
-              </button>
-            </div>
-          )}
-        </form>
-      </section>
-
-      {latest && (
-        <section className="card">
-          <div className="row between">
-            <h3>Trend</h3>
-            <span className="muted small">
-              {change(first?.weight, latest.weight)} since {formatShort(first?.date ?? today())}
-            </span>
-          </div>
-          <Segmented
-            label="Chart range"
-            value={range}
-            onChange={setRange}
-            options={[
-              { value: '30', label: '30d' },
-              { value: '90', label: '90d' },
-              { value: '365', label: '1y' },
-              { value: 'all', label: 'All' },
-            ]}
-          />
-          {chart.length > 1 ? (
-            <div className="chart">
-              <ResponsiveContainer width="100%" height={240}>
-                <LineChart data={chart} margin={{ top: 10, right: 8, bottom: 0, left: -16 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" vertical={false} />
-                  <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 11, fill: 'var(--muted)' }} minTickGap={24} axisLine={false} tickLine={false} />
-                  <YAxis domain={yAxis.domain} ticks={yAxis.ticks} interval={0} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    labelFormatter={(l) => formatShort(String(l))}
-                    formatter={(v, n) => [`${v} ${unit}`, n === 'trend' ? 'Trend' : 'Weight']}
-                    contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8 }}
-                  />
-                  {goalKg && <ReferenceLine y={displayWeight(goalKg, unit)} stroke="var(--good)" strokeDasharray="4 4" />}
-                  <Line type="monotone" dataKey="weight" stroke="var(--muted)" strokeWidth={0} dot={{ r: 2.5, fill: 'var(--muted)' }} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="trend" stroke="var(--accent)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-              <p className="muted small">Dots are daily weigh-ins; the line is your smoothed trend, which ignores day-to-day water swings.</p>
-            </div>
-          ) : (
-            <p className="muted">Log at least two weigh-ins to see your chart.</p>
-          )}
-        </section>
-      )}
-
-      {series.length > 0 && (
-        <section className="card">
-          <div className="row between">
-            <h3>History</h3>
-            <span className="muted small">Tap a day to change it</span>
-          </div>
-          <ul className="list">
-            {shownHistory.map((w) => (
-              <li key={w.date} className="list-item">
-                <button type="button" className="plain history-row" onClick={() => edit(w)} aria-current={editing && w.date === date ? 'true' : undefined}>
+                <p className="lid-sub">
                   <span>
-                    <span className="item-name">{formatDayLabel(w.date)}</span>
-                    {w.note && <span className="muted small">{w.note}</span>}
+                    Last weigh-in <b>{w1(latest.weight)}</b> {unit}
                   </span>
-                  <span className="kcal">
-                    {w1(w.weightKg)}
-                    <span className="unit"> {unit}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {history.length > HISTORY_ROWS && (
-            <button type="button" className="link small text-left" onClick={() => setAllHistory((v) => !v)} aria-expanded={allHistory}>
-              {allHistory ? 'Show fewer' : `Show all ${history.length} weigh-ins`}
-            </button>
-          )}
+                  {goalKg && (
+                    <span>
+                      <b>{change(latest.trend, goalKg).replace(/^[+\u2212]/, '')}</b> to {displayWeight(goalKg, unit)} {unit}
+                    </span>
+                  )}
+                  {goalKg && projection && (
+                    <span>
+                      Around <b>{fromDateKey(projection.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</b>
+                    </span>
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="lid-empty">Your trend weight shows here after your first weigh-in.</p>
+            )}
+          </div>
         </section>
-      )}
+
+        <section className="tier weigh-form" ref={formRef}>
+          <h3>{editing && exists ? `Weigh-in, ${formatDayLabel(date)}` : 'Log weigh-in'}</h3>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const v = toNum(value)
+              if (v <= 0) return
+              store.logWeight({ date, weightKg: inputWeightToKg(v, unit), note: note.trim() || undefined })
+              setNote('')
+              setEditing(false)
+              toast(`Logged ${v} ${unit} for ${dayPhrase(date)}`)
+            }}
+          >
+            <div className="weigh-row">
+              <NumberField label="Weight" value={value} onChange={setValue} suffix={unit} step="0.1" />
+              <button className="btn primary" disabled={toNum(value) <= 0}>
+                {exists ? 'Update' : 'Save'}
+              </button>
+            </div>
+            {more ? (
+              <div className="grid-2">
+                <label className="field">
+                  <span>Date</span>
+                  <input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span>Note (optional)</span>
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. after holiday" />
+                </label>
+              </div>
+            ) : (
+              <button type="button" className="link small text-left" onClick={() => setMore(true)}>
+                {date === today() ? 'Today' : formatDayLabel(date)} · Change date or add a note
+              </button>
+            )}
+            <p className="muted small">Weigh in first thing in the morning, after the bathroom, for consistent numbers.</p>
+            {editing && exists && (
+              <div className="danger-zone weigh-edit-actions">
+                <button type="button" className="btn" onClick={cancel}>
+                  Cancel
+                </button>
+                <button type="button" className="btn danger" onClick={remove}>
+                  Delete weigh-in
+                </button>
+              </div>
+            )}
+          </form>
+        </section>
+
+        {latest && (
+          <section className="tier">
+            <div className="row between">
+              <h3>Trend</h3>
+              <span className="muted small">
+                {change(first?.weight, latest.weight)} since {formatShort(first?.date ?? today())}
+              </span>
+            </div>
+            <Segmented
+              label="Chart range"
+              value={range}
+              onChange={setRange}
+              options={[
+                { value: '30', label: '30d' },
+                { value: '90', label: '90d' },
+                { value: '365', label: '1y' },
+                { value: 'all', label: 'All' },
+              ]}
+            />
+            {chart.length > 1 ? (
+              <div className="chart">
+                <ResponsiveContainer width="100%" height={240}>
+                  <LineChart data={chart} margin={{ top: 10, right: 8, bottom: 0, left: -16 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--grid)" vertical={false} />
+                    <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 11, fill: 'var(--muted)' }} minTickGap={24} axisLine={false} tickLine={false} />
+                    <YAxis domain={yAxis.domain} ticks={yAxis.ticks} interval={0} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} />
+                    <Tooltip
+                      labelFormatter={(l) => formatShort(String(l))}
+                      formatter={(v, n) => [`${v} ${unit}`, n === 'trend' ? 'Trend' : 'Weight']}
+                      contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8 }}
+                    />
+                    {goalKg && <ReferenceLine y={displayWeight(goalKg, unit)} stroke="var(--good)" strokeDasharray="4 4" />}
+                    <Line type="monotone" dataKey="weight" stroke="var(--muted)" strokeWidth={0} dot={{ r: 2.5, fill: 'var(--muted)' }} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="trend" stroke="var(--accent)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+                <p className="muted small">Dots are daily weigh-ins; the line is your smoothed trend, which ignores day-to-day water swings.</p>
+              </div>
+            ) : (
+              <p className="muted">Log at least two weigh-ins to see your chart.</p>
+            )}
+          </section>
+        )}
+
+        {series.length > 0 && (
+          <section className="tier">
+            <div className="row between">
+              <h3>History</h3>
+              <span className="muted small">Tap a day to change it</span>
+            </div>
+            <ul className="list">
+              {shownHistory.map((w) => (
+                <li key={w.date} className="list-item">
+                  <button type="button" className="plain history-row" onClick={() => edit(w)} aria-current={editing && w.date === date ? 'true' : undefined}>
+                    <span>
+                      <span className="item-name">{formatDayLabel(w.date)}</span>
+                      {w.note && <span className="muted small">{w.note}</span>}
+                    </span>
+                    <span className="kcal">
+                      {w1(w.weightKg)}
+                      <span className="unit"> {unit}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {history.length > HISTORY_ROWS && (
+              <button type="button" className="link small text-left" onClick={() => setAllHistory((v) => !v)} aria-expanded={allHistory}>
+                {allHistory ? 'Show fewer' : `Show all ${history.length} weigh-ins`}
+              </button>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   )
 }
